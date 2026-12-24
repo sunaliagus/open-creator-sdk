@@ -31,6 +31,23 @@ Use the provider's official developer console. Check that the account, region an
 2. Open API Keys, create a key, and enable only the model capabilities you intend to use.
 3. Use **XAI_API_KEY**. Check [Grok's quickstart](https://docs.grok.com/developers/quickstart) and [video documentation](https://docs.grok.com/developers/model-capabilities/video/generation). Video billing can depend on duration.
 
+### More providers
+
+Open the linked dashboard, create a dedicated credential in the correct project, restrict its permissions to account or catalog reads and the generation task, check available credits, then copy it into the matching **native** Settings field. If the issuer shows the key only once, use your OS vault. Clear the clipboard.
+
+| Provider and console | Variable | First check |
+| --- | --- | --- |
+| [DeepSeek](https://platform.deepseek.com/api_keys) | DEEPSEEK_API_KEY | Create an API key and choose an available chat model. |
+| [OpenRouter](https://openrouter.ai/settings/keys) | OPENROUTER_API_KEY | Set a key limit. Review routing and upstream privacy settings before sending content. |
+| [Mistral](https://console.mistral.ai/api-keys/) | MISTRAL_API_KEY | Create a workspace key and choose a chat model. |
+| [Groq](https://console.groq.com/keys) | GROQ_API_KEY | Generate a developer key and check rate limits. Groq is separate from xAI Grok. |
+| [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) | ELEVENLABS_API_KEY | Allow model reads and text to speech, then select Speech and use an authorized voice ID. |
+| [Stability AI](https://platform.stability.ai/account/keys) | STABILITY_API_KEY | Create a key with account read and image generation access. Use the Core preset. |
+| [Replicate](https://replicate.com/account/api-tokens) | REPLICATE_API_TOKEN | Create a token for account reads and predictions. Use the FLUX Schnell preset. |
+| [Ollama](https://ollama.com/download) | OLLAMA_LOCAL | Install Ollama, download a text model and enable Ollama in Settings or enter 1 at its terminal prompt. No key is sent. Select a local model, since cloud models may forward prompts. |
+
+See [Desktop setup](DESKTOP.md) for the no-terminal option. In Studio, use **Test connection & list models** after choosing a provider. A denied catalog read may indicate insufficient scope even for a key that can generate. Set a spending ceiling in the provider console if supported, enable alerts and monitor usage. Free tiers, subscriptions and limits vary.
+
 ## 2. Connect locally
 
 Open PowerShell, Terminal or a Linux terminal in the extracted project folder. Check `node --version` and use Node 22.14 or newer. Run `node studio.js --connect`. The studio asks for each provider in turn. Paste your key **only when the matching prompt appears**, then press Enter. No characters appear while typing. Press Enter at unused prompts. Clear the clipboard after pasting.

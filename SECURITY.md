@@ -7,3 +7,7 @@ The studio binds to IPv4 loopback on a random port, checks Host and Origin, rest
 Live requests send the brief and model settings to the chosen provider. Media links can contact the provider's CDN directly. Browser downloads, clipboard content, signed links, provider records and operating system history are outside the application's controls. Avoid confidential briefs. Check exported Markdown and generated links before use.
 
 For a suspected key exposure, revoke the key first. Report issues privately to the maintainer through an available private GitHub channel. Never post real secrets, private prompts, signed URLs or exploit details publicly.
+
+Desktop persistence is opt-in and uses the OS credential backend only. Studio keeps up to 12 recent jobs and one brief per template in memory. Clear completed history and drafts from Studio, then close the native launcher to stop the server. Docker uses an internal network listener, so keep the provided host loopback binding. A local process with access to the service can submit requests and read session data.
+
+The SDK does not move work to another adapter unless your approval callback returns true. Treat routing services and cloud-backed models as third-party processing. Selecting a provider authorizes its processing chain. Prefer a direct provider or a local-only model for sensitive workflows. Never reuse a credential across providers.
