@@ -1,4 +1,4 @@
-export type Provider = 'openai'|'claude'|'gemini'|'grok'|'deepseek'|'openrouter'|'mistral'|'groq'|'ollama'|'elevenlabs'|'stability'|'replicate'
+export type Provider = 'openai'|'claude'|'gemini'|'grok'|'deepseek'|'openrouter'|'mistral'|'groq'|'ollama'|'elevenlabs'|'stability'|'replicate'|'together'|'fal'|'pollinations'
 export type Template = 'rank'|'story'|'lyric'|'book'|'affiliate'|'pixel'|'reel'
 export type Tool = Template|'speech'
 export type Environment = Record<string,string|undefined>

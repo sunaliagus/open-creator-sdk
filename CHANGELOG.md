@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.4
+
+- Add free keyless Pollinations text and image generation in the local Studio (opt out with POLLINATIONS_FREE=0), Together AI text and free FLUX image, fal.ai image and video queue models, and Replicate MiniMax video. Every tool now lists multiple providers, with free options labelled.
+- Provider dropdowns are selectable before connecting; choosing or submitting with an unconnected provider surfaces a clear API key guide under the Build preview button covering creating, connecting, changing and revoking keys, with official console links.
+- Poll only fal.ai's fixed queue origin, including for resumed jobs.
+
 ## 0.2.3
 
 - Reject explicit Ollama cloud tags and remote aliases identified by the current local catalog. Check manual selections and discovered models before sending a prompt.

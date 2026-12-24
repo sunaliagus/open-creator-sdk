@@ -1,5 +1,5 @@
 import {setTimeout as sleep} from 'node:timers/promises'
-import {registry,auth} from './registry.js'
+import {registry,auth,altOrigins} from './registry.js'
 const reasons={
   input:'Invalid tool, model, brief or options.',
   local:'Local Ollama requires a local model. Select an installed model without a cloud tag.',
@@ -37,7 +37,12 @@ export function transport(p,key,signal,guard){
     const form=body instanceof FormData
     if(body&&!form)headers['Content-Type']='application/json'
     if(options.accept)headers.Accept=options.accept
-    const url=registry[p][1]+path
+    let url=registry[p][1]+path
+    if(path.startsWith('https://')){
+      const origin=new URL(path).origin
+      if(origin!==new URL(registry[p][1]).origin&&!(altOrigins[p]||[]).includes(origin))fail('failed')
+      url=path
+    }
     guard(url)
     for(let attempt=0;attempt<3;attempt++){
       signal.throwIfAborted()

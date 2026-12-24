@@ -44,6 +44,9 @@ Open the linked dashboard, create a dedicated credential in the correct project,
 | [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) | ELEVENLABS_API_KEY | Allow model reads and text to speech, then select Speech and use an authorized voice ID. |
 | [Stability AI](https://platform.stability.ai/account/keys) | STABILITY_API_KEY | Create a key with account read and image generation access. Use the Core preset. |
 | [Replicate](https://replicate.com/account/api-tokens) | REPLICATE_API_TOKEN | Create a token for account reads and predictions. Use the FLUX Schnell preset. |
+| [Together AI](https://api.together.ai/settings/api-keys) | TOGETHER_API_KEY | Create an API key. Text models plus the free FLUX.1 Schnell image model. |
+| [fal.ai](https://fal.ai/dashboard/keys) | FAL_KEY | Create an API key. Image and video queue models; type another fal model ID to use it. No read-only probe, so Test Connection lists presets. |
+| Pollinations | POLLINATIONS_FREE | No account or key. Free text and image generation in the local Studio; briefs go to Pollinations. Set POLLINATIONS_FREE=0 to disable. |
 | [Ollama](https://ollama.com/download) | OLLAMA_LOCAL | Install Ollama, download a text model and enable Ollama in Settings or enter 1 at its terminal prompt. No key is sent. Select an installed local model. Cloud tags are blocked. For strict isolation, [disable cloud features](https://docs.ollama.com/faq) on the Ollama server itself using OLLAMA_NO_CLOUD=1 and restart that server. |
 
 See [Desktop setup](DESKTOP.md) for the no-terminal option. In Studio, use **Test connection & list models** after choosing a provider. A denied catalog read may indicate insufficient scope even for a key that can generate. Set a spending ceiling in the provider console if supported, enable alerts and monitor usage. Free tiers, subscriptions and limits vary.
@@ -56,9 +59,11 @@ Open the exact local address shown in the terminal. It starts with `http://127.0
 
 For a small live test, select RankForge and request "Give me one title about urban gardening." Choose a low-cost model available to your account. Review the confirmation. The provider may charge for the request. Check the result and usage in your provider dashboard. Start with text before trying image or video generation.
 
-## 3. End or change a session
+## 3. End, change or delete a key
 
-Save any results, then press Ctrl+C in the terminal. Start a new session to change keys. The studio does not create a key file. For unattended local use, inject the named variables through a trusted secret manager and run `node studio.js --env`. Without a flag, the studio runs in demo mode even if keys exist in the environment. The SDK itself reads process variables by default.
+Save any results, then press Ctrl+C in the terminal. Start a new session with `node studio.js --connect` and paste the replacement key at its prompt to change it; nothing is stored between sessions. In the desktop app, edit or clear the field in native Settings and restart Studio.
+
+To **delete** access completely, revoke or delete the key in the provider's console (the same official links in section 1). Revocation takes effect immediately everywhere, including copies you may have forgotten. Do this first if a key was shared, pasted into a brief, or committed to Git, then create a replacement and check the provider's usage page for unexpected activity. The studio does not create a key file. For unattended local use, inject the named variables through a trusted secret manager and run `node studio.js --env`. Without a flag, the studio runs in demo mode even if keys exist in the environment. The SDK itself reads process variables by default.
 
 ## Troubleshooting
 

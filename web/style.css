@@ -26,3 +26,9 @@ details,aside{margin-bottom:16px;padding:14px;background:#f3f2ff;border-radius:1
 #feedback:empty{display:none}#probe{width:100%;padding:11px}
 #result audio{width:100%}#result{white-space:pre-wrap}#modelBox>details{margin:15px 0}
 @media print{#jobs,#feedback{display:none}}
+#keyGuide{margin-top:18px;text-align:left}
+#keyGuide h2{font-size:17px;margin:0 0 8px}
+#keyGuide ol{margin:8px 0;padding-left:20px}
+#keyGuide li{margin-bottom:10px;font-size:14px;color:#525a72}
+#keyGuide.attention{outline:3px solid #db2777;background:#fff1f7}
+code{background:#e9e7ff;padding:1px 5px;border-radius:5px;font-size:13px}

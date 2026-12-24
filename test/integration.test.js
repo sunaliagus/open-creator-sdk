@@ -22,7 +22,7 @@ for(const [provider,[name,base]] of Object.entries(registry)){
     const c=createCreator({env})
     const r=await c.testConnection(provider)
     if(r.source==='catalog')assert.deepEqual(r.models,['one'])
-    if(['groq','deepseek','mistral','openrouter','ollama'].includes(provider)){
+    if(['groq','deepseek','mistral','openrouter','ollama','together','pollinations'].includes(provider)){
       assert.equal((await c.generate({...input,provider})).text,'done')
       assert.equal(c.usage().total,6)
     }
@@ -30,7 +30,7 @@ for(const [provider,[name,base]] of Object.entries(registry)){
       assert(url.startsWith(base+'/'))
       assert.equal(o.redirect,'error')
       for(const [k,key] of Object.entries(env)){
-        if(k==='OLLAMA_LOCAL')continue
+        if(['OLLAMA_LOCAL','POLLINATIONS_FREE'].includes(k))continue
         assert(!url.includes(key)&&!String(o.body).includes(key))
         assert.equal(JSON.stringify(o.headers).includes(key),name===k)
       }

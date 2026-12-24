@@ -10,7 +10,8 @@ async function api(path,body={}){
 // END LOCAL
 const {tools,providers,connected,kinds}=config
 const live=connected.length>0
-const names={openai:'OpenAI',claude:'Claude',gemini:'Gemini',grok:'Grok',deepseek:'DeepSeek',mistral:'Mistral',groq:'Groq',openrouter:'OpenRouter',ollama:'Ollama',replicate:'Replicate',stability:'Stability AI',elevenlabs:'ElevenLabs · Speech'}
+const names={openai:'OpenAI',claude:'Claude',gemini:'Gemini',grok:'Grok',deepseek:'DeepSeek',mistral:'Mistral',groq:'Groq',openrouter:'OpenRouter',ollama:'Ollama',replicate:'Replicate',stability:'Stability AI',elevenlabs:'ElevenLabs · Speech',together:'Together AI',fal:'fal.ai',pollinations:'Pollinations'}
+const freeNote={pollinations:'Free, no key',ollama:'Local, free',groq:'Free tier',openrouter:'Free models available',together:'Free FLUX image model'}
 const examples={
   rank:'An article about growing basil on a balcony for first-time gardeners. Target keyword: balcony basil care.',
   pixel:'A cobalt blue ceramic mug on sand-colored linen. Soft window light, editorial product photo, square crop.',
@@ -87,11 +88,17 @@ function chooseProvider(model){
   for(const item of models.get(p)||[])$('models').add(new Option(item,item))
   $('models').hidden=!models.get(p)?.length
   $('access').textContent=models.has(p)?'Catalog loaded. Model permissions and output type may vary.':''
-  $('notice').textContent=p?'Only '+names[p]+' receives the brief. Provider charges may apply.':'Preview only. This builds a local template, with no AI request.'
+  const ready=!p||connected.includes(p)
+  $('probe').disabled=!ready
+  $('keyGuide').classList.toggle('attention',!!p&&!ready)
+  $('notice').textContent=!p?'Preview only. This builds a local template, with no AI request. Free real generation: choose Pollinations in the local Studio.'
+    :!ready?names[p]+' is not connected yet. Follow the API key guide below the button: create a key, connect it locally, then reopen Studio.'
+    :p==='pollinations'?'Free generation, no API key. Only Pollinations receives the brief. Quality and rate limits vary.'
+    :'Only '+names[p]+' receives the brief. Provider charges may apply.'
   if(p==='openrouter')$('notice').textContent+=' OpenRouter forwards prompts to its upstream services.'
   if(p==='ollama')$('notice').textContent='Select a locally installed model. Cloud tags are blocked. For local-only processing, disable cloud features in Ollama too.'
   if(p==='elevenlabs')$('notice').textContent='Reads the brief aloud using ElevenLabs text to speech. No music synthesis.'
-  $('run').textContent=p?'Queue '+kinds[id]:'Build preview'
+  $('run').textContent=!p?'Build preview':connected.includes(p)?'Queue '+kinds[id]:'Connect API key to generate'
   resetPrice()
 }
 function resetPrice(){
@@ -122,8 +129,7 @@ function select(tool){
   $('provider').replaceChildren(new Option('Local preview · Free',''))
   for(const [key,caps] of Object.entries(providers)){
     if(!caps[kinds[id]])continue
-    const option=new Option(names[key]+(connected.includes(key)?'':' · Connect first'),key)
-    option.disabled=!connected.includes(key)
+    const option=new Option(names[key]+(freeNote[key]?' · '+freeNote[key]:'')+(connected.includes(key)?'':' · Connect first'),key)
     $('provider').add(option)
   }
   const old=drafts.get(id)
@@ -147,7 +153,7 @@ for(const [i,[key,info]] of Object.entries(Object.entries(tools))){
   b.onclick=()=>select(key)
   $('tabs').append(b)
 }
-$('status').textContent=live?connected.length+' configured. Test a connection before live use.':'Preview only · No AI requests. Open Settings to connect locally.'
+$('status').textContent=live?connected.length+' configured (Pollinations is free, no key). Test a connection before live use.':'Preview only · No AI requests on this page. Run the local Studio for free Pollinations generation or connect your own API key.'
 $('help').onclick=()=>$('guide').showModal()
 $('close').onclick=()=>$('guide').close()
 $('provider').onchange=()=>{
@@ -204,11 +210,18 @@ $('composer').onsubmit=async e=>{
     feedback('Local template · No AI request')
     return remember(id==='speech'?{type:'text',text:'Local narration draft\n\n'+brief}:preview(brief),'')
   }
+  if(!connected.includes(provider)){
+    feedback(names[provider]+' is not connected yet. Create and connect your API key first — see the guide below.')
+    $('keyGuide').classList.add('attention')
+    $('keyGuide').scrollIntoView({behavior:'smooth',block:'center'})
+    $('guide').showModal()
+    return
+  }
   const model=$('model').value,amount=$('cost').value.trim()
   const estimateUSD=amount?Number(amount):undefined
   if(amount&&(!Number.isFinite(estimateUSD)||estimateUSD<0))return feedback('Check your USD estimate.')
   if(provider==='ollama'&&/(?:-|:)cloud(?::latest)?$/i.test(model))return feedback('Choose an installed local Ollama model without a cloud tag.')
-  if(!confirm('Send this brief to '+names[provider]+' using '+model+'? Estimated USD: '+(amount||'unknown')+'. Charges may apply.'))return
+  if(!confirm('Send this brief to '+names[provider]+' using '+model+'? '+(['pollinations','ollama'].includes(provider)?'Free provider, no charge.':'Estimated USD: '+(amount||'unknown')+'. Charges may apply.')))return
   const rev=revision
   $('run').disabled=true
   try{

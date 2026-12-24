@@ -24,8 +24,8 @@ Build text, image, video and speech workflows with a single-user Node.js SDK and
 
 - **Explore** the demo for free. It builds outlines and production briefs locally. It cannot call a model.
 - **Desktop preview** bundles its runtime. Choose a published installer for your system, verify its SHA256 checksum and open Open Creator. In native **Settings**, select a provider, enter the key, optionally enable OS storage, click **Test Connection**, then **Start / restart Studio**. Keep Settings open. In the browser choose the provider instead of Local preview, list models and confirm each submission.
-- **Node.js 22.14+** users can download the [source](https://github.com/sunaliagus/open-creator-sdk/archive/refs/heads/main.zip), extract it and run `node studio.js --connect`. Use `node studio.js` for preview only.
-- **Developers** can install the ESM package with `npm install https://github.com/sunaliagus/open-creator-sdk/releases/download/v0.2.3/open-creator-sdk-0.2.3.tgz`. TypeScript declarations are included. Use it only in a trusted server process.
+- **Node.js 22.14+** users can download the [source](https://github.com/sunaliagus/open-creator-sdk/archive/refs/heads/main.zip), extract it and run `node studio.js --connect`. Use `node studio.js` for local preview plus free Pollinations generation without any key.
+- **Developers** can install the ESM package with `npm install https://github.com/sunaliagus/open-creator-sdk/releases/download/v0.2.4/open-creator-sdk-0.2.4.tgz`. TypeScript declarations are included. Use it only in a trusted server process.
 
 ```js
 import { createCreator } from 'open-creator-sdk'
@@ -45,10 +45,12 @@ if (result.type === 'text') process.stdout.write(result.text)
 
 | Output | Supported adapters |
 | --- | --- |
-| Text | OpenAI, Claude, Gemini, Grok, DeepSeek, Mistral, Groq, OpenRouter, Ollama |
-| Image | OpenAI, Grok, Stability AI Core, Replicate FLUX Schnell |
-| Video | Grok |
+| Text | Pollinations (free, no key), OpenAI, Claude, Gemini, Grok, DeepSeek, Mistral, Groq (free tier), OpenRouter (free models), Together AI, Ollama (local, free) |
+| Image | Pollinations FLUX (free, no key), OpenAI, Grok, Stability AI Core, Replicate FLUX Schnell, Together FLUX.1 Schnell Free, fal.ai FLUX Schnell |
+| Video | Grok, Replicate MiniMax Video-01, fal.ai MiniMax Hailuo-02 (plus other fal.ai models by ID) |
 | Narration | ElevenLabs text to speech |
+
+**Free generation:** in the local Studio, Pollinations generates text (articles, lyrics, ebooks, campaigns, storyboards) and images with no account or API key — briefs are sent to Pollinations, quality and rate limits vary, and image briefs are limited to 1,800 characters because they travel in the request URL. Set `POLLINATIONS_FREE=0` to disable it. Ollama is free and fully local. Groq and OpenRouter free tiers and Together's free FLUX model still need their own free account keys. The hosted demo page stays offline: it shows every provider and the API key guide, but generation runs only in your local Studio.
 
 Model availability, pricing and access vary. The lyrics template returns text. Speech is separate. A successful read-only connection check cannot guarantee generation access. Catalog entries can include incompatible models.
 

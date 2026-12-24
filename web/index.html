@@ -34,7 +34,32 @@
 <label>Request estimate · USD<input id="cost" inputmode="decimal" placeholder="Unknown"></label>
 </div>
 <p id="notice"></p>
-<button id="run">Build preview</button></form></section>
+<button id="run">Build preview</button>
+<aside id="keyGuide" aria-label="API key guide">
+<h2>API keys: create, connect, delete</h2>
+<p><strong>Free without a key:</strong> Local preview (template only), <strong>Pollinations</strong> (free text + image generation in the local Studio), and Ollama on your own computer. Groq and OpenRouter also have free tiers, and Together offers a free FLUX image model — each still needs its own free account key.</p>
+<p><strong>BYOK:</strong> every other provider uses <em>your own</em> API key and bills <em>your</em> account. Keys are entered only in the local terminal or desktop Settings, stay on your computer, and are never typed into this page or sent anywhere except the provider you choose.</p>
+<ol>
+<li><strong>Create a key</strong> in the provider's official console:
+<a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/api-keys">OpenAI</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://platform.claude.com/settings/keys">Claude</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://aistudio.google.com/apikey">Gemini</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://console.x.ai/">Grok</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://platform.deepseek.com/api_keys">DeepSeek</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://openrouter.ai/settings/keys">OpenRouter</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://console.mistral.ai/api-keys/">Mistral</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://console.groq.com/keys">Groq</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://api.together.ai/settings/api-keys">Together</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://fal.ai/dashboard/keys">fal.ai</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://replicate.com/account/api-tokens">Replicate</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://platform.stability.ai/account/keys">Stability AI</a> ·
+<a target="_blank" rel="noopener noreferrer" href="https://elevenlabs.io/app/settings/api-keys">ElevenLabs</a>.
+Copy it once into your password manager and set a spending limit in the console.</li>
+<li><strong>Connect it locally:</strong> stop Studio (Ctrl+C), run <code>node studio.js --connect</code> in the project folder, and paste the key only at its matching hidden prompt (Enter skips a provider). Desktop app: open native <strong>Settings</strong>, paste the key, Test Connection, then Start / restart Studio. Reopen the local address, pick the provider above, and use <em>Test connection &amp; list models</em>.</li>
+<li><strong>Change or delete a key:</strong> stop Studio and restart with <code>--connect</code> to enter a different key, or clear the field in desktop Settings. To fully remove access, <strong>revoke/delete the key in the provider console</strong> (same links above) — a revoked key stops working everywhere immediately. If a key was ever shared or pasted into a brief, revoke it first, then create a replacement.</li>
+</ol>
+<p>The hosted demo page is offline and never accepts keys. Free Pollinations generation and all connected providers run in the local Studio: download the <a href="https://github.com/sunaliagus/open-creator-sdk/archive/refs/heads/main.zip">source ZIP</a>, install Node.js 22.14+, run <code>node studio.js --connect</code> (or <code>node studio.js</code> for Pollinations + preview only). Full guide: <a href="https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md" target="_blank" rel="noreferrer">docs/KEYS.md</a>.</p>
+</aside></form></section>
 <section class="paper"><div class="line"><strong>Output</strong><button id="save" disabled>Save Markdown</button></div>
 <p id="feedback" role="status"></p><div id="result" role="status" aria-live="polite"></div>
 <div class="line"><button id="copy" disabled>Copy</button><button id="print" disabled>Print / PDF</button></div>
@@ -46,9 +71,9 @@
 <footer>Review AI output before publishing. Connected sessions keep up to 12 jobs and autosave briefs in server memory until cleared or stopped. Never put credentials in a brief. <a href="https://github.com/sunaliagus/open-creator-sdk">GitHub</a></footer></div></main>
 <dialog id="guide"><button id="close">Close</button><h2>Connect your own account</h2>
 <p>Desktop users: open the native Settings window to manage keys. Restart Studio to apply changes. Create a developer key in one of these official consoles. Check billing and model access before generating.</p>
-<ul><li><a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/api-keys">OpenAI</a> · Text and images</li><li><a target="_blank" rel="noopener noreferrer" href="https://platform.claude.com/settings/keys">Claude</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://aistudio.google.com/apikey">Gemini</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://console.x.ai/">Grok</a> · Text, images and video</li><li><a href="https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md" target="_blank" rel="noreferrer">DeepSeek, OpenRouter, Mistral, Groq, Ollama, ElevenLabs, Stability AI and Replicate</a></li></ul>
+<ul><li><a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/api-keys">OpenAI</a> · Text and images</li><li><a target="_blank" rel="noopener noreferrer" href="https://platform.claude.com/settings/keys">Claude</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://aistudio.google.com/apikey">Gemini</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://console.x.ai/">Grok</a> · Text, images and video</li><li><a href="https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md" target="_blank" rel="noreferrer">DeepSeek, OpenRouter, Mistral, Groq, Together, fal.ai, Ollama, ElevenLabs, Stability AI and Replicate</a></li></ul>
 <p>Download and extract the <a href="https://github.com/sunaliagus/open-creator-sdk/archive/refs/heads/main.zip">source ZIP</a> and install Node.js 22.14+ if needed. Save your drafts. Stop any running studio server with Ctrl+C. Run this in the project folder:</p>
 <pre>node studio.js --connect</pre>
 <p>Paste the key at the matching hidden terminal prompt. Press Enter to skip unused providers. Open the new local address. Choose a provider, confirm its model ID and run a short test. Each live generation can incur charges.</p>
-<p>Stop the server to end the session. Revoke unwanted keys in the provider console. See <a href="https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md">the key setup guide</a> for details.</p></dialog>
+<p>Pollinations needs no key and is free in the local Studio. To change a key, restart with <code>--connect</code> and paste the new one; to delete access, clear it in desktop Settings and revoke/delete it in the provider console. Stop the server to end the session. Revoke unwanted keys in the provider console. See <a href="https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md">the key setup guide</a> for details.</p></dialog>
 </body></html>

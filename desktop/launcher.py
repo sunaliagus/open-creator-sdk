@@ -20,7 +20,7 @@ names = dict(openai='OPENAI_API_KEY', claude='ANTHROPIC_API_KEY', gemini='GEMINI
              grok='XAI_API_KEY', deepseek='DEEPSEEK_API_KEY', openrouter='OPENROUTER_API_KEY',
              mistral='MISTRAL_API_KEY', groq='GROQ_API_KEY', ollama='OLLAMA_LOCAL',
              elevenlabs='ELEVENLABS_API_KEY', stability='STABILITY_API_KEY',
-             replicate='REPLICATE_API_TOKEN')
+             replicate='REPLICATE_API_TOKEN', together='TOGETHER_API_KEY', fal='FAL_KEY')
 keys = {}
 child = None
 

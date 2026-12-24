@@ -83,6 +83,7 @@ async function connect(){
   if(!stdin.isTTY||!stdout.isTTY)throw Error('Interactive terminal required')
   const env={}
   for(const [name] of Object.values(registry)){
+    if(name==='POLLINATIONS_FREE')continue // free keyless provider, nothing to enter
     stdout.write(name==='OLLAMA_LOCAL'?'Enable local Ollama? (1 or Enter to skip): ':name+' (hidden, Enter to skip): ')
     const secret=await new Promise(resolve=>{
       let value=''

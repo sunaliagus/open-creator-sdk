@@ -14,7 +14,10 @@ export const providers = {
   deepseek:{text:'deepseek-v4-flash'}, openrouter:{text:'openai/gpt-4o-mini'},
   mistral:{text:'mistral-small-latest'}, ollama:{text:'llama3.2'}, groq:{text:'llama-3.3-70b-versatile'},
   elevenlabs:{speech:'eleven_multilingual_v2'}, stability:{image:'stable-image-core'},
-  replicate:{image:'black-forest-labs/flux-schnell'},
+  replicate:{image:'black-forest-labs/flux-schnell',video:'minimax/video-01'},
+  together:{text:'meta-llama/Llama-3.3-70B-Instruct-Turbo',image:'black-forest-labs/FLUX.1-schnell-Free'},
+  fal:{image:'fal-ai/flux/schnell',video:'fal-ai/minimax/hailuo-02/standard/text-to-video'},
+  pollinations:{text:'openai-fast',image:'flux'},
   grok: {text:'grok-4.7',image:'grok-imagine-image-2.0',video:'grok-imagine-video-1.5-lite'}
 }
 export const kind = id => id==='pixel'?'image':id==='reel'?'video':'text'
