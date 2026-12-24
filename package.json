@@ -1,0 +1,12 @@
+{
+  "name": "open-creator-sdk",
+  "version": "0.1.0",
+  "description": "Local creator studio and server-side BYOK toolkit for Node.js",
+  "type": "module",
+  "exports": "./sdk.js",
+  "license": "MIT",
+  "repository": "github:sunaliagus/open-creator-sdk",
+  "engines": {"node": ">=22.14"},
+  "scripts": {"start":"node studio.js","test":"node --test"},
+  "files": ["sdk.js","catalog.js","studio.js","web","docs"]
+}

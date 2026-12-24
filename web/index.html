@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Creator Studio</title>
+<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>
+</head><body>
+<header><strong><b>✳</b> Open Creator <span>Studio</span></strong><button id="help">Connect a provider</button></header>
+<main><nav aria-label="Creator tools"><small>WORKSPACE</small><div id="tabs"></div><p id="status"></p></nav>
+<div class="desk"><small id="category"></small><h1 id="title"></h1>
+<div class="pair">
+<section><form id="composer">
+<div class="line"><label for="brief">Creative brief</label><button type="button" id="example">Use example</button></div>
+<textarea id="brief" required maxlength="6000"></textarea>
+<div id="video" hidden><div class="line"><label>Aspect ratio<select id="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label><label>Duration<select id="seconds"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select></label></div></div>
+<details id="calculator" hidden><summary>Estimate campaign returns</summary>
+<p>Use one currency. Figures stay in this tab.</p>
+<div class="line"><label>Order value<input id="price" type="number" min="0" step="any" value="50"></label>
+<label>Commission %<input id="rate" type="number" step="any" min="0" max="100" value="10"></label></div>
+<div class="line"><label>Sales<input id="sales" type="number" min="0" value="20"></label>
+<label>Ad spend<input id="spend" type="number" min="0" step="any" value="60"></label></div>
+<output id="returns"></output><p>Before refunds, fees and taxes.</p></details>
+<aside id="music" hidden><p>For audio, copy your finished lyrics and production brief into ChatGPT with Sound enabled. Ask Sound to create an original track. You can also play your own recording alongside the lyrics here.</p><label>Local audio file<input id="audioFile" type="file" accept="audio/*"></label><audio id="player" hidden controls></audio></aside>
+<label for="provider">Provider</label><select id="provider"></select>
+<div id="modelBox" hidden><label for="model">Model ID</label><input id="model" maxlength="100" spellcheck="false" autocomplete="off"></div>
+<p id="notice"></p>
+<button id="run">Build preview</button></form></section>
+<section class="paper"><div class="line"><strong>Output</strong><button id="save" disabled>Save Markdown</button></div>
+<div id="result" role="status" aria-live="polite"></div>
+<div class="line"><button id="copy" disabled>Copy</button><button id="print" disabled>Print / PDF</button></div>
+</section></div>
+<footer>Review AI output before publishing. Draft history clears on reload. Never put credentials in a brief. <a href="https://github.com/sunaliagus/open-creator-sdk">GitHub</a></footer></div></main>
+<dialog id="guide"><button id="close">Close</button><h2>Connect your own account</h2>
+<p>Create a developer key in one of these official consoles. Check billing and model access before generating.</p>
+<ul><li><a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/api-keys">OpenAI</a> · Text and images</li><li><a target="_blank" rel="noopener noreferrer" href="https://platform.claude.com/settings/keys">Claude</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://aistudio.google.com/apikey">Gemini</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://console.x.ai/">Grok</a> · Text, images and video</li></ul>
+<p>Download and extract the <a href="https://github.com/sunaliagus/open-creator-sdk/archive/refs/heads/main.zip">source ZIP</a> and install Node.js 22.14+ if needed. Save your drafts. Stop any running studio server with Ctrl+C. Run this in the project folder:</p>
+<pre>node studio.js --connect</pre>
+<p>Paste the key at the matching hidden terminal prompt. Press Enter to skip unused providers. Open the new local address. Choose a provider, confirm its model ID and run a short test. Each live generation can incur charges.</p>
+<p>Stop the server to end the session. Revoke unwanted keys in the provider console. See <a href="https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md">the key setup guide</a> for details.</p></dialog>
+</body></html>

@@ -1,0 +1,53 @@
+# Connect your own API key
+
+Each user runs a separate studio on their own computer. The hosted GitHub Pages demo never accepts provider credentials. No key is required to try the demo.
+
+## 1. Choose a provider
+
+Use the provider's official developer console. Check that the account, region and project support the model you need. API usage can be billed separately from a consumer subscription. Prefer a separate project, minimal permissions, small budgets and spending alerts.
+
+### OpenAI · Text and images
+
+1. Sign in at [OpenAI API keys](https://platform.openai.com/api-keys) and choose your project.
+2. Choose **Create new secret key**, label it for this studio and restrict access to the endpoints you plan to use.
+3. Copy the key once and store it in your password manager. Check the project's API billing and model access.
+4. Use the **OPENAI_API_KEY** terminal prompt. See [API key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety) and [image generation](https://developers.openai.com/api/docs/guides/image-generation).
+
+### Anthropic Claude · Text
+
+1. Open the [Claude developer console](https://platform.claude.com/settings/keys), select your workspace and open API Keys.
+2. Create a key for the workspace, give it a descriptive name and copy it into your password manager.
+3. Use **ANTHROPIC_API_KEY**. Check [developer key instructions](https://platform.claude.com/docs/en/manage-claude/api-keys) if your organization controls key creation.
+
+### Google Gemini · Text
+
+1. Open [Google AI Studio](https://aistudio.google.com/apikey). Select or import the project you want to bill.
+2. Choose **Create API key**, select the project and apply the appropriate API restrictions. Copy the key securely.
+3. Use **GEMINI_API_KEY**. The adapter uses the Interactions endpoint. See [Google's key guide](https://ai.google.dev/gemini-api/docs/api-key).
+
+### Grok · Text, images and video
+
+1. Open the [developer console](https://console.x.ai/), choose your team and check credits.
+2. Open API Keys, create a key, and enable only the model capabilities you intend to use.
+3. Use **XAI_API_KEY**. Check [Grok's quickstart](https://docs.grok.com/developers/quickstart) and [video documentation](https://docs.grok.com/developers/model-capabilities/video/generation). Video billing can depend on duration.
+
+## 2. Connect locally
+
+Open PowerShell, Terminal or a Linux terminal in the extracted project folder. Check `node --version` and use Node 22.14 or newer. Run `node studio.js --connect`. The studio asks for each provider in turn. Paste your key **only when the matching prompt appears**, then press Enter. No characters appear while typing. Press Enter at unused prompts. Clear the clipboard after pasting.
+
+Open the exact local address shown in the terminal. It starts with `http://127.0.0.1:` and changes each session. In the studio select a tool, choose the provider and verify its model ID. The configured count means a credential is present. It does not certify that billing or access is active.
+
+For a small live test, select RankForge and request "Give me one title about urban gardening." Choose a low-cost model available to your account. Review the confirmation. The provider may charge for the request. Check the result and usage in your provider dashboard. Start with text before trying image or video generation.
+
+## 3. End or change a session
+
+Save any results, then press Ctrl+C in the terminal. Start a new session to change keys. The studio does not create a key file. For unattended local use, inject the named variables through a trusted secret manager and run `node studio.js --env`. Without a flag, the studio runs in demo mode even if keys exist in the environment. The SDK itself reads process variables by default.
+
+## Troubleshooting
+
+- **Provider unavailable:** check the matching prompt and tool. The public preview is intentionally offline.
+- **Access denied:** check project, credits, model entitlement and key permissions. Update the model field if your account uses another ID.
+- **Quota reached:** check provider limits before requesting again. There is no automatic paid retry.
+- **Video timeout:** inspect the provider dashboard first. A remote job can finish after the local request ends.
+- **Temporary link expired:** retrieve the asset from your provider if available. Keep signed URLs private.
+- **Key accidentally shared:** revoke it immediately, review usage, then create a replacement. Never paste credentials, full headers or private media URLs in an issue.
