@@ -27,6 +27,7 @@ if mac:
     run('codesign','--force','--deep','--sign','-',str(root))
 binary=folder/(name+'.exe' if win else name)
 run(str(binary.resolve()),'--smoke')
+subprocess.run([str(binary.resolve()),'--check-window'],check=True,timeout=45)
 out=Path('installers')
 out.mkdir(exist_ok=True)
 if win:

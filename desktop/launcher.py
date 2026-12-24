@@ -179,6 +179,11 @@ def window():
     row(ttk.Button(panel,text='API key guide',command=lambda:webbrowser.open('https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md')),9)
     row(ttk.Label(panel,textvariable=status,wraplength=400),10)
     root.report_callback_exception=lambda *_:status.set('Action failed. Check your local settings.')
+    if '--check-window' in sys.argv:
+        root.update_idletasks()
+        if not chooser['values'] or field.cget('show')!='*':
+            raise RuntimeError('Settings did not initialize')
+        root.after(200,root.destroy)
     try:root.mainloop()
     finally:stop()
 
