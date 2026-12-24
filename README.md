@@ -9,7 +9,7 @@ Build text, image, video and speech workflows with a single-user Node.js SDK and
 - **Explore** the demo for free. It builds outlines and production briefs locally. It cannot call a model.
 - **Desktop preview** bundles its runtime. Choose a published installer for your system, verify its SHA256 checksum and open Open Creator. In native **Settings**, select a provider, enter the key, optionally enable OS storage, click **Test Connection**, then **Start / restart Studio**. Keep Settings open. In the browser choose the provider instead of Local preview, list models and confirm each submission.
 - **Node.js 22.14+** users can download the [source](https://github.com/sunaliagus/open-creator-sdk/archive/refs/heads/main.zip), extract it and run `node studio.js --connect`. Use `node studio.js` for preview only.
-- **Developers** can install the ESM package with `npm install open-creator-sdk@0.2.0`. TypeScript declarations are included. Use it only in a trusted server process.
+- **Developers** can install the ESM package with `npm install open-creator-sdk@0.2.1`. TypeScript declarations are included. Use it only in a trusted server process.
 
 ```js
 import { createCreator } from 'open-creator-sdk'

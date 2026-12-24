@@ -1,0 +1,10 @@
+# Changes
+
+## 0.2.1
+
+- Validate preset models, explicit model IDs and remote identifiers before reserving funds or submitting requests. Preserve exact microdollar amounts.
+- Protect the original brief during fallback. A poll cannot silently become a new request. Stop double retries while the previous retry is active.
+- Reject unrecognized queue fields, remove cancelled waiting entries and distinguish terminal remote failures from interruptions that allow polling.
+- Handle streamed content blocks, CRLF and final events without a newline. Reject failed responses and results that arrive after cancellation.
+- Isolate speech and video settings, invalidate stale estimates and ask before replacing a different draft from history. Recover the UI when a watched job disappears.
+- Exercise the offline preview and a simulated connected session in Chromium on CI.

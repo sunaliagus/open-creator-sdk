@@ -6,6 +6,7 @@ const reasons={
   denied:'Access denied. Check the key, role, model and billing.',
   busy:'Rate limit or quota reached. Review usage before retrying.',
   failed:'No usable result. Verify model access and service status before retrying.',
+  terminal:'Remote job ended without output. Review billing before submitting a new request.',
   pending:'Remote job pending. Resume to poll the same job.',
   cancelled:'Stopped locally. A provider may still finish and bill an accepted request.',
   limit:'Budget exceeded or cost unknown. Set a positive request allowance and check your session cap.',
@@ -36,6 +37,7 @@ export function transport(p,key,signal,guard){
         await sleep(300*2**attempt,undefined,{signal})
         continue
       }
+      signal.throwIfAborted()
       if(!r.ok){
         await r.body?.cancel()
         if(!body&&attempt<2&&[502,503,504].includes(r.status)){
@@ -61,15 +63,22 @@ export function transport(p,key,signal,guard){
     }
   }
 }
-async function stream(body,emit,guard){
-  const decoder=new TextDecoder()
-  let buffer='',full='',sent=0,usage,done=false
+async function* linesOf(body){
+  const decoder=new TextDecoder('utf-8',{fatal:true})
+  let rest=''
   for await(const chunk of body){
-    buffer+=decoder.decode(chunk,{stream:true})
-    if(buffer.length>4000000)fail('failed')
-    const lines=buffer.split('\n')
-    buffer=lines.pop()
-    for(const line of lines){
+    rest+=decoder.decode(chunk,{stream:true})
+    const lines=rest.split(/\r\n|\r|\n/)
+    rest=lines.pop()
+    if(rest.length>4000000)fail('failed')
+    yield* lines
+  }
+  rest+=decoder.decode()
+  if(rest)yield rest
+}
+async function stream(body,emit,guard){
+  let full='',sent=0,usage,done=false
+  for await(const line of linesOf(body)){
       if(!line.startsWith('data:'))continue
       const raw=line.slice(5).trim()
       if(raw==='[DONE]'){done=true;continue}
@@ -78,17 +87,17 @@ async function stream(body,emit,guard){
       if(event.error||['response.failed','response.incomplete','error'].includes(event.type))fail('failed')
       if(event.type==='response.completed'||event.type==='message_stop')done=true
       if(event.choices?.[0]?.finish_reason==='length'||event.delta?.stop_reason==='max_tokens')fail('failed')
-      const delta=event.choices?.[0]?.delta?.content??(event.type==='response.output_text.delta'?event.delta:event.delta?.text)
+      const content=event.choices?.[0]?.delta?.content??(event.type==='response.output_text.delta'?event.delta:event.delta?.text)
+      const delta=Array.isArray(content)?content.filter(c=>c?.type==='text').map(c=>c.text).join(''):content
       const sample=event.usage||event.message?.usage||event.response?.usage
       if(sample)usage={...usage,...sample}
       if(typeof delta==='string'&&delta){
         full+=delta
         if(full.length>2000000)fail('failed')
         // Hold back potential credential prefixes across network events.
-        const end=guard(full,true)
+        const end=sent+guard(full.slice(sent),true)
         if(end>sent){emit(full.slice(sent,end));sent=end}
       }
-    }
   }
   if(!done||!full.trim())fail('failed')
   guard(full)

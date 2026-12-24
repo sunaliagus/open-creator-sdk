@@ -49,6 +49,12 @@ function image(img){
   if(!mime)fail('failed')
   return {type:'image',url:'data:image/'+mime+';base64,'+img.b64_json}
 }
+// Preserve exact microdollar amounts despite binary floating point round-off.
+function micros(value,round){
+  const scaled=value*1e6
+  const nearest=Math.round(scaled)
+  return nearest/1e6===value?nearest:round(scaled)
+}
 export function createCreator({env=process.env,limitUSD=Infinity}={}){
   const keys=Object.fromEntries(configured(env).map(p=>[p,env[registry[p][0]].trim()]))
   const secrets=Object.entries(keys).filter(([p])=>p!=='ollama').map(([,v])=>v)
@@ -64,7 +70,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
   let reserved=0,limit=Infinity
   function setLimit(usd){
     if(usd!==Infinity&&(!Number.isFinite(usd)||usd<0||usd>1e6))fail('input')
-    limit=Math.floor(usd*1e6)
+    limit=micros(usd,Math.floor)
   }
   setLimit(limitUSD)
   const stats={input:0,output:0,total:0,requests:0}
@@ -73,7 +79,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     if(amount==null&&limit===Infinity)amount=0
     if(!Number.isFinite(amount)||amount<0||amount>1e6||
       (limit!==Infinity&&p!=='ollama'&&amount<=0))fail('limit')
-    const units=Math.ceil(amount*1e6)
+    const units=micros(amount,Math.ceil)
     if(reserved+units>limit)fail('limit')
     reserved+=units
     stats.requests++
@@ -100,13 +106,18 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     const {tool,provider:p,brief,model:given,ratio='16:9',seconds=5,voice='21m00Tcm4TlvDq8ikWAM',estimateUSD}=input
     if(!validProvider(p)||typeof tool!=='string'||(tool!=='speech'&&!Object.hasOwn(tools,tool)))fail('input')
     const type=tool==='speech'?'speech':kind(tool)
-    const model=given||providers[p][type]
+    const model=given===undefined?providers[p][type]:given
     if(!providers[p][type]||!validModel(model)||typeof brief!=='string'||!brief.trim()||brief.length>6000||
-      !['16:9','9:16','1:1'].includes(ratio)||![5,8,10].includes(seconds)||typeof voice!=='string'||!/^[\w-]{1,100}$/.test(voice))fail('input')
-    guard(JSON.stringify(input));guard(brief);guard(model);guard(voice)
+      (type==='video'&&(!['16:9','9:16','1:1'].includes(ratio)||![5,8,10].includes(seconds)))||
+      (type==='speech'&&(typeof voice!=='string'||!/^[\w-]{1,100}$/.test(voice))))fail('input')
+    guard(JSON.stringify(input));guard(brief);guard(model);if(type==='speech')guard(voice)
     signal.throwIfAborted()
     const req=connection(p,AbortSignal.any([signal,AbortSignal.timeout(250000)]))
-    if(remote&&!(p==='replicate'||type==='video'))fail('input')
+    if(remote!==undefined){
+      if(!(p==='replicate'||type==='video')||typeof remote!=='string'||!/^[\w-]{1,150}$/.test(remote))fail('input')
+      guard(remote)
+    }
+    if(['replicate','stability'].includes(p)&&model!==providers[p].image)fail('input')
     if(!remote)reserve(p,estimateUSD)
     if(type==='speech'){
       const bytes=await req('/text-to-speech/'+voice,{text:brief,model_id:model},{accept:'audio/mpeg'})
@@ -115,7 +126,6 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     }
     if(type==='video'||p==='replicate'){
       const video=type==='video'
-      if(!video&&model!==providers.replicate.image)fail('input')
       const job=remote?null:video?await req('/videos/generations',{model,prompt:brief,duration:seconds,aspect_ratio:ratio,resolution:'720p'}):
         await req('/models/'+model+'/predictions',{input:{prompt:brief}})
       const id=remote||(video?job.request_id:job.id)
@@ -125,13 +135,12 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
         const r=await req((video?'/videos/':'/predictions/')+id)
         if(video&&r.status==='done')return media(r.video?.url,type)
         if(!video&&r.status==='succeeded')return media(Array.isArray(r.output)?r.output[0]:r.output,type)
-        if(['failed','expired','cancelled','canceled'].includes(r.status))fail('failed')
+        if(['failed','expired','cancelled','canceled'].includes(r.status))fail('terminal')
         await wait(5000,undefined,{signal})
       }
       fail('pending')
     }
     if(p==='stability'){
-      if(model!==providers.stability.image)fail('input')
       const form=new FormData()
       form.set('prompt',brief);form.set('output_format','png')
       const b=await req('/v2beta/stable-image/generate/core',form,{accept:'image/*'})
@@ -148,7 +157,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
       p==='claude'?await req('/messages',{model,max_tokens:6000,messages,...stream},opts):
       p==='gemini'?await req('/interactions',{model,input:prompt,store:false}):
       await req('/responses',{model,input:prompt,store:false,...stream},opts)
-    if(data.status==='incomplete'||data.stop_reason==='max_tokens'||data.choices?.[0]?.finish_reason==='length')fail('failed')
+    if(data.error||['failed','incomplete','cancelled','canceled','expired'].includes(data.status)||data.stop_reason==='max_tokens'||data.choices?.[0]?.finish_reason==='length')fail('failed')
     const raw=data.output_text||data.choices?.[0]?.message?.content||outputText(data,p)
     const text=Array.isArray(raw)?raw.map(c=>c.text).join(''):raw
     if(typeof text!=='string'||!text.trim())fail('failed')
@@ -159,13 +168,20 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
   }
   function generate(input,options={}){
     return protect(async()=>{
-      try{return await run(input,options)}
+      input={...input}
+      options={...options,fallback:options.fallback?{...options.fallback}:undefined}
+      const attempt=async(request,opts)=>{
+        const result=await run(request,opts)
+        opts.signal?.throwIfAborted()
+        return result
+      }
+      try{return await attempt(input,options)}
       catch(e){
-        if(!options.fallback||!['denied','busy','failed'].includes(e?.code)||options.signal?.aborted)throw e
+        if(options.remote!==undefined||!options.fallback||!['denied','busy','failed'].includes(e?.code)||options.signal?.aborted)throw e
         const next={...options.fallback}
         if(!validProvider(next.provider)||next.provider===input.provider||
           await options.approveFallback?.({from:input.provider,to:next.provider,model:next.model,estimateUSD:next.estimateUSD})!==true)throw e
-        return run({...input,provider:next.provider,model:next.model,estimateUSD:next.estimateUSD},{...options,remote:undefined})
+        return attempt({...input,provider:next.provider,model:next.model,estimateUSD:next.estimateUSD},{...options,remote:undefined})
       }
     })
   }

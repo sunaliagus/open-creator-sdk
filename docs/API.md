@@ -1,4 +1,4 @@
-# SDK reference · 0.2.0
+# SDK reference · 0.2.1
 
 Import named exports from `open-creator-sdk` in a trusted Node.js 22.14+ ESM process. See [index.d.ts](../index.d.ts) for the complete type signatures. Give each user a separate process and a separate credential set.
 
@@ -63,10 +63,10 @@ const usage = client.usage()
 | queue.list() | Newest-first metadata with id, tool, provider, model, state, error and hasRemote. |
 | queue.read(id) | Adds input, partial text and optional result. States are queued, running, done, failed and cancelled. |
 | queue.cancel(id) | Stops waiting or aborts the active local request. |
-| queue.resume(id, true) | Returns a new local ID for failed or cancelled work. Polls a known remote ID, otherwise submits again with possible new charges. Text restarts from the original brief. |
+| queue.resume(id, true) | Returns a new local ID for failed or cancelled work. Polls a resumable remote ID, otherwise submits again with possible new charges. A provider-reported terminal failure clears the remote ID. Text restarts from the original brief. A second retry is blocked while the first is queued or running. |
 | queue.clear() | Removes terminal entries. Usage counters remain. |
 
-SDK failures use short sanitized messages and codes input, key, denied, busy, failed, pending, cancelled, limit or timeout. Inspect access and billing before retrying. Never log raw provider traffic or credentials.
+SDK failures use short sanitized messages and codes input, key, denied, busy, failed, terminal, pending, cancelled, limit or timeout. Inspect access and billing before retrying. Never log raw provider traffic or credentials.
 
 ## Local Studio protocol
 

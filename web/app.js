@@ -80,6 +80,8 @@ function chooseProvider(model){
   $('modelBox').hidden=!p
   $('model').disabled=!p
   $('voiceBox').hidden=p!=='elevenlabs'
+  $('voice').required=p==='elevenlabs'
+  $('voice').disabled=p!=='elevenlabs'
   $('model').value=model||providers[p]?.[kinds[id]]||''
   $('models').replaceChildren(new Option('Select a discovered model…',''))
   for(const item of models.get(p)||[])$('models').add(new Option(item,item))
@@ -90,6 +92,9 @@ function chooseProvider(model){
   if(p==='ollama')$('notice').textContent+=' Choose a model installed locally. Cloud models can forward prompts.'
   if(p==='elevenlabs')$('notice').textContent='Reads the brief aloud using ElevenLabs text to speech. No music synthesis.'
   $('run').textContent=p?'Queue '+kinds[id]:'Build preview'
+  resetPrice()
+}
+function resetPrice(){
   for(const field of ['cost','inRate','outRate'])$(field).value=''
 }
 function syncOutput(){
@@ -98,7 +103,7 @@ function syncOutput(){
   else show(active()?'Ready for a live request.':'Write a brief or use the example. This mode produces a template.')
 }
 function select(tool){
-  if(id)drafts.set(id,{...drafts.get(id),brief:$('brief').value,model:$('model').value,provider:active()})
+  if(id)drafts.set(id,{...drafts.get(id),brief:$('brief').value,model:$('model').value,provider:active(),cost:$('cost').value,inRate:$('inRate').value,outRate:$('outRate').value,tokens:$('tokens').value})
   id=tool
   watch=''
   revision++
@@ -125,6 +130,8 @@ function select(tool){
   const pick=old?.provider??preferred
   if(pick&&providers[pick]?.[kinds[id]]&&connected.includes(pick))$('provider').value=pick
   chooseProvider(old?.model)
+  if(old?.provider===active())for(const k of ['cost','inRate','outRate','tokens'])$(k).value=old[k]??''
+  else $('tokens').value='1500'
   syncOutput()
 }
 if(connected.includes('elevenlabs')){
@@ -147,20 +154,27 @@ $('provider').onchange=()=>{
   preferred=active();revision++;watch='';feedback('');chooseProvider();syncOutput()
 }
 $('example').onclick=()=>{$('brief').value=examples[id];$('brief').focus();saveDraft()}
-$('models').onchange=()=>{if($('models').value)$('model').value=$('models').value}
+$('models').onchange=()=>{
+  if($('models').value&&$('models').value!==$('model').value){
+    $('model').value=$('models').value
+    resetPrice()
+  }
+}
+$('model').oninput=()=>{$('models').value='';resetPrice()}
+for(const k of ['tokens','inRate','outRate','seconds','ratio','voice'])$(k).oninput=()=>{$('cost').value=''}
 $('probe').onclick=async()=>{
-  const p=active()
+  const p=active(),rev=revision
   $('access').textContent='Checking…'
   try{
     const data=await api('test',{provider:p})
     models.set(p,data.models)
-    if(active()!==p)return
+    if(active()!==p||revision!==rev)return
     const prior=$('model').value
     const costs=['cost','inRate','outRate'].map(id=>$(id).value)
     chooseProvider(prior)
     ;['cost','inRate','outRate'].forEach((id,i)=>$(id).value=costs[i])
     $('access').textContent='Connected · '+data.models.length+(data.source==='preset'?' supported preset':' catalog entries')+'. Generation access may differ.'
-  }catch(e){if(active()===p)$('access').textContent=e.message}
+  }catch(e){if(active()===p&&revision===rev)$('access').textContent=e.message}
 }
 $('calc').onclick=()=>{
   const numbers=['inRate','outRate','tokens'].map(k=>$(k).value.trim()?Number($(k).value):NaN)
@@ -171,6 +185,7 @@ $('calc').onclick=()=>{
 }
 const timers=new Map()
 function saveDraft(){
+  $('cost').value=''
   if(!live)return
   const tool=id,brief=$('brief').value
   clearTimeout(timers.get(tool))
@@ -196,7 +211,10 @@ $('composer').onsubmit=async e=>{
   const rev=revision
   $('run').disabled=true
   try{
-    const job=await api('submit',{tool:id,provider,model,brief,estimateUSD,voice:$('voice').value,ratio:$('ratio').value,seconds:Number($('seconds').value)})
+    const input={tool:id,provider,model,brief,estimateUSD}
+    if(id==='speech')input.voice=$('voice').value
+    if(id==='reel'){input.ratio=$('ratio').value;input.seconds=Number($('seconds').value)}
+    const job=await api('submit',input)
     if(rev===revision){watch=job.id;feedback('Queued. You can switch tools or view session history.')}
   }catch(e){feedback(e.message)}
   finally{$('run').disabled=false}
@@ -204,19 +222,30 @@ $('composer').onsubmit=async e=>{
 function button(label,fn){
   const b=document.createElement('button')
   b.textContent=label
-  b.onclick=()=>Promise.resolve().then(fn).catch(e=>feedback(e.message))
+  b.onclick=async()=>{
+    b.disabled=true
+    try{await fn()}catch(e){feedback(e.message)}finally{b.disabled=false}
+  }
   return b
 }
 async function loadJob(j,fallback){
+  const rev=++revision
   const item=await api('read',{id:j.id})
+  if(rev!==revision)return
+  const previous=item.tool===id?$('brief').value:drafts.get(item.tool)?.brief
+  if(previous&&previous!==item.input.brief&&!confirm('Replace this tool’s current brief with the saved job brief?'))return
   select(item.tool)
   $('brief').value=item.input.brief
+  saveDraft()
   $('provider').value=item.provider
   chooseProvider(item.model)
   for(const name of ['ratio','seconds','voice'])if(item.input[name])$(name).value=item.input[name]
   if(item.input.estimateUSD!=null)$('cost').value=item.input.estimateUSD
   syncOutput()
   if(fallback){
+    $('provider').value=''
+    preferred=''
+    chooseProvider()
     show('Choose another provider and confirm a new request. No data has been sent.')
     $('provider').focus()
   }else if(item.result)remember(item.result,item.provider)
@@ -224,6 +253,7 @@ async function loadJob(j,fallback){
 }
 async function poll(){
   try{
+    const watchedAtStart=watch
     const {jobs,usage}=await api('status')
     $('meter').textContent=usage.requests+' submissions · '+usage.total+' reported tokens · $'+usage.reservedUSD+' reserved · '+(usage.limitUSD==null?'No cap':'$'+usage.limitUSD+' estimate cap')
     if(lastLimit!==usage.limitUSD){$('limit').value=usage.limitUSD??'';lastLimit=usage.limitUSD}
@@ -244,8 +274,12 @@ async function poll(){
         $('history').append(row)
       }
     }
-    if(watch){
+    if(watch&&watchedAtStart===watch){
       const key=watch
+      if(!jobs.some(j=>j.id===key)){
+        if(watch===key){watch='';syncOutput();feedback('Job no longer available.')}
+        return
+      }
       const job=await api('read',{id:key})
       if(watch!==key)return
       if(job.state==='done'){remember(job.result,job.provider);feedback('Completed · '+names[job.provider]);watch=''}
@@ -264,7 +298,9 @@ $('budget').onclick=async()=>{
 $('clear').onclick=async()=>{
   if(!confirm('Clear saved briefs, finished jobs and visible results?'))return
   for(const t of timers.values())clearTimeout(t)
-  try{await api('clear');drafts.clear();watch='';$('brief').value='';show('Cleared.');feedback('')}catch(e){feedback(e.message)}
+  revision++
+  watch=''
+  try{await api('clear');drafts.clear();$('brief').value='';resetPrice();show('Cleared.');feedback('')}catch(e){feedback(e.message)}
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(output.text);$('copy').textContent='Copied'}
