@@ -1,7 +1,7 @@
 {
   "name": "open-creator-sdk",
   "version": "0.2.3",
-  "description": "Local creator studio and server-side BYOK toolkit for Node.js",
+  "description": "Open Creator \u2014 All in One Creator AI Tools: 7 creator workflows (affiliate, books, SEO, images, video, stories, lyrics) in one local studio. BYOK: bring your own provider API keys.",
   "type": "module",
   "exports": {
     "types": "./index.d.ts",

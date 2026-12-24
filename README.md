@@ -1,6 +1,22 @@
-# Open Creator SDK
+# Open Creator
 
-Build text, image, video and speech workflows with a single-user Node.js SDK and a local studio. Bring your own provider accounts. The SDK has no runtime package dependencies.
+**All in One Creator AI Tools** — seven creator workflows in one local browser studio, powered by your own API keys.
+
+Open Creator combines 7 AI tools for independent creators:
+
+1. **AffiliatePilot AI** — affiliate content that converts.
+2. **BookForge AI** — book creation from idea to manuscript.
+3. **RankForge AI** — SEO ranking and content optimization.
+4. **PixelForge AI** — image generation for covers and social media.
+5. **ReelForge AI** — short-form video creation, with voiceover narration.
+6. **StoryCanvas AI** — storytelling, narrative content, and audiobook narration.
+7. **LyricForge AI** — songwriting, lyric generation, and vocal demos.
+
+## BYOK: bring your own keys
+
+Open Creator is **BYOK (Bring Your Own Key)**. There is no bundled AI subscription and no shared credits: each user connects their own provider accounts and API keys (OpenAI, Claude, Gemini, Grok, ElevenLabs, and more), and generation is billed directly by the provider to that user's account. Keys stay in the local backend or optional native credential store, are sent only to the selected provider in request headers, and are never stored in the browser, in Git, or on any Open Creator server — because there is no Open Creator server. You run the studio locally and pay only your own provider usage.
+
+Build text, image, video and speech workflows with a single-user Node.js SDK and a local studio. The SDK has no runtime package dependencies.
 
 [Try the offline demo](https://sunaliagus.github.io/open-creator-sdk/) · [Desktop releases](https://github.com/sunaliagus/open-creator-sdk/releases) · [Provider setup](https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md) · [API reference](https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/API.md)
 
