@@ -13,7 +13,7 @@ global.fetch=async (_,options)=>{
   if(calls++)return new Response('',{status:403})
   return Response.json({choices:[{message:{content:'Accepted'}}]})
 }
-const env={GROQ_API_KEY:crypto.randomUUID(),ELEVENLABS_API_KEY:crypto.randomUUID()}
+const env={OLLAMA_LOCAL:'1',GROQ_API_KEY:crypto.randomUUID(),ELEVENLABS_API_KEY:crypto.randomUUID()}
 const app=studio(createCreator({env})).listen(0,'127.0.0.1',()=>console.log(app.address().port))
 """
 server=subprocess.Popen(['node','--input-type=module','-e',fixture],stdout=subprocess.PIPE,text=True)
@@ -41,6 +41,12 @@ try:
         page.select_option('#provider','elevenlabs')
         page.fill('#voice','')
         page.click('[data-id=rank]')
+        page.select_option('#provider','groq')
+        page.select_option('#provider','ollama')
+        page.fill('#model','test:cloud')
+        page.fill('#brief','Local only')
+        page.click('#run')
+        expect(page.locator('#feedback')).to_contain_text('without a cloud tag')
         page.select_option('#provider','groq')
         page.fill('#brief','Draft one')
         page.fill('#cost','0.04')

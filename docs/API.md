@@ -1,4 +1,4 @@
-# SDK reference · 0.2.2
+# SDK reference · 0.2.3
 
 Import named exports from `open-creator-sdk` in a trusted Node.js 22.14+ ESM process. See [index.d.ts](../index.d.ts) for the complete type signatures. Give each user a separate process and a separate credential set.
 
@@ -12,7 +12,7 @@ Import named exports from `open-creator-sdk` in a trusted Node.js 22.14+ ESM pro
 
 ## Client methods
 
-`await client.testConnection(provider, {signal} = {})` and `await client.discover(provider, {signal} = {})` validate local credential syntax and perform the same read-only probe. Both return `{provider, models, source}`. Source is catalog (first response page, filtered for valid IDs) or preset (Stability and Replicate after account lookup). OpenRouter checks the key and user catalog. Ollama checks the local server. APIs can provide public catalogs or restrict read access. Neither a complete entitlement list nor billing access is guaranteed. Studio loads the list on demand so opening a page does not contact every provider.
+`await client.testConnection(provider, {signal} = {})` and `await client.discover(provider, {signal} = {})` validate local credential syntax and perform the same read-only probe. Both return `{provider, models, source}`. Source is catalog (first response page, filtered for valid IDs) or preset (Stability and Replicate after account lookup). OpenRouter checks the key and user catalog. Ollama checks the local server. Local mode rejects explicit :cloud and -cloud tags and aliases identified as remote in the last discovery response. The local daemon controls how other names resolve. Disable cloud features in Ollama for strict local-only use. APIs can provide public catalogs or restrict read access. Neither a complete entitlement list nor billing access is guaranteed. Studio loads the list on demand so opening a page does not contact every provider.
 
 `await client.generate(input, options = {})` requires a tool, compatible provider and nonblank brief up to 6,000 JavaScript code units. Optional fields include model ID, estimateUSD, ratio (16:9, 9:16 or 1:1), seconds (5, 8 or 10) and ElevenLabs voice ID. For Replicate and Stability use the preset. Text returns `{type:'text', text, usage?}`. Media returns `{type, url}` with an HTTPS temporary URL or data URL. Validate output before publishing. Keep signed links private.
 
@@ -51,7 +51,7 @@ const usage = client.usage()
 
 `client.setLimit(usd)` sets the session estimate cap from 0 to 1,000,000 dollars or Infinity to disable it. With a finite cap, every cloud submission requires a positive estimate. Each estimate rounds up to microdollars and stays reserved after cancellation or failure. Unknown costs with no cap and Ollama requests count as zero. Set a cap before starting. Studio's initial limit is its maximum. With --env or --container, set CREATOR_LIMIT_USD to establish this maximum. The browser may lower it or restore it up to that amount. The estimate cannot constrain actual billing or account activity outside this client.
 
-`client.usage()` returns input, output, total (reported tokens from successful text results only), requests (reservations), reservedUSD and limitUSD (null when disabled). Missing usage, local cloud forwarding, failed work, media and partial streams can make these totals incomplete.
+`client.usage()` returns input, output, total (reported tokens from successful text results only, including a higher provider-reported total when present), requests (reservations), reservedUSD and limitUSD (null when disabled). Missing usage, local cloud forwarding, failed work, media and partial streams can make these totals incomplete.
 
 ## Queue and session state
 
@@ -66,7 +66,7 @@ const usage = client.usage()
 | queue.resume(id, true) | Returns a new local ID for failed or cancelled work. Polls a resumable remote ID, otherwise submits again with possible new charges. A provider-reported terminal failure clears the remote ID. Text restarts from the original brief. Each history entry can start only one retry. Resume the latest attempt if it fails. The canResume flag indicates availability. |
 | queue.clear() | Removes terminal entries. Usage counters remain. |
 
-SDK failures use short sanitized messages and codes input, key, denied, busy, failed, terminal, pending, cancelled, limit or timeout. Inspect access and billing before retrying. Never log raw provider traffic or credentials.
+SDK failures use short sanitized messages and codes input, key, denied, busy, failed, filtered, local, ceiling, terminal, pending, cancelled, limit or timeout. Inspect access and billing before retrying. Never log raw provider traffic or credentials.
 
 ## Local Studio protocol
 

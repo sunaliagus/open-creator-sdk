@@ -89,7 +89,7 @@ function chooseProvider(model){
   $('access').textContent=models.has(p)?'Catalog loaded. Model permissions and output type may vary.':''
   $('notice').textContent=p?'Only '+names[p]+' receives the brief. Provider charges may apply.':'Preview only. This builds a local template, with no AI request.'
   if(p==='openrouter')$('notice').textContent+=' OpenRouter forwards prompts to its upstream services.'
-  if(p==='ollama')$('notice').textContent+=' Choose a model installed locally. Cloud models can forward prompts.'
+  if(p==='ollama')$('notice').textContent='Select a locally installed model. Cloud tags are blocked. For local-only processing, disable cloud features in Ollama too.'
   if(p==='elevenlabs')$('notice').textContent='Reads the brief aloud using ElevenLabs text to speech. No music synthesis.'
   $('run').textContent=p?'Queue '+kinds[id]:'Build preview'
   resetPrice()
@@ -207,6 +207,7 @@ $('composer').onsubmit=async e=>{
   const model=$('model').value,amount=$('cost').value.trim()
   const estimateUSD=amount?Number(amount):undefined
   if(amount&&(!Number.isFinite(estimateUSD)||estimateUSD<0))return feedback('Check your USD estimate.')
+  if(provider==='ollama'&&/(?:-|:)cloud(?::latest)?$/i.test(model))return feedback('Choose an installed local Ollama model without a cloud tag.')
   if(!confirm('Send this brief to '+names[provider]+' using '+model+'? Estimated USD: '+(amount||'unknown')+'. Charges may apply.'))return
   const rev=revision
   $('run').disabled=true

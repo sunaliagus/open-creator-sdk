@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.3
+
+- Reject explicit Ollama cloud tags and remote aliases identified by the current local catalog. Check manual selections and discovered models before sending a prompt.
+- Reject catalog errors and skip malformed entries while retaining valid model IDs.
+- Keep filtered, incomplete and failed text responses out of completed history. Preserve terminal remote failures and classify custom abort reasons correctly.
+- Use a provider's higher reported total when input and output token counts omit overhead.
+
 ## 0.2.2
 
 - Block retries from superseded history entries. Keep Studio within its startup estimate limit.

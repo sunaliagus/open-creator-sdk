@@ -1,6 +1,6 @@
 {
   "name": "open-creator-sdk",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Local creator studio and server-side BYOK toolkit for Node.js",
   "type": "module",
   "exports": {

@@ -1,7 +1,7 @@
 import {setTimeout as wait} from 'node:timers/promises'
 import {tools,providers,kind} from './catalog.js'
 import {registry,chat,validModel,validProvider} from './registry.js'
-import {transport,fail,protect} from './transport.js'
+import {transport,fail,protect,checkReply} from './transport.js'
 export {tools,providers}
 export {createQueue} from './queue.js'
 
@@ -36,11 +36,19 @@ function media(url,type){
   if(u.protocol!=='https:'||u.username||u.password)fail('failed')
   return {type,url:u.href}
 }
+// Explicit cloud tags can forward a local API request outside the machine.
+// Aliases and custom servers still require local-only settings on Ollama itself.
+function cloudTag(model){
+  return /(?:-|:)cloud(?::latest)?$/i.test(model)
+}
 function usageOf(u){
   const input=u?.input_tokens??u?.prompt_tokens??u?.total_input_tokens
   const output=u?.output_tokens??u?.completion_tokens??u?.total_output_tokens
   if(![input,output].every(n=>Number.isSafeInteger(n)&&n>=0))return
-  return {input,output,total:input+output}
+  const sum=input+output
+  if(!Number.isSafeInteger(sum))return
+  const total=Number.isSafeInteger(u.total_tokens)&&u.total_tokens>=sum?u.total_tokens:sum
+  return {input,output,total}
 }
 function image(img){
   if(!img?.b64_json)return media(img?.url,'image')
@@ -96,10 +104,15 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     if(!validProvider(p)||!keys[p]||!/^[!-~]{1,2048}$/.test(keys[p]))fail('key')
     return transport(p,keys[p],signal,(value,partial)=>{try{return guard(value,partial)}catch{fail("failed")}})
   }
+  let remoteModels=new Set()
   async function discover(p,{signal=AbortSignal.timeout(45000)}={}){
     const req=connection(p,signal)
     let response=await req(registry[p][2])
-    if(p==='openrouter')response=await req('/models/user')
+    if(response?.error)fail('failed')
+    if(p==='openrouter'){
+      response=await req('/models/user')
+      if(response?.error)fail('failed')
+    }
     let list=Array.isArray(response)?response:response.data||response.models
     let source='catalog'
     if(p==='replicate'||p==='stability'){
@@ -107,7 +120,19 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
       list=Object.values(providers[p]);source='preset'
     }
     if(!Array.isArray(list))fail('failed')
-    const models=[...new Set(list.map(x=>typeof x==='string'?x:x?.model_id||x?.id||x?.name?.replace(/^models\//,'')).filter(validModel))]
+    const ids=new Set(),remoteIds=new Set()
+    for(const row of list){
+      const named=typeof row?.name==='string'?row.name.replace(/^models\//,''):undefined
+      const id=typeof row==='string'?row:row?.model_id||row?.id||named
+      if(!validModel(id))continue
+      if(p==='ollama'&&(cloudTag(id)||row?.remote_host||row?.remote_model)){
+        remoteIds.add(id.toLowerCase())
+        continue
+      }
+      ids.add(id)
+    }
+    if(p==='ollama')remoteModels=remoteIds
+    const models=[...ids].filter(id=>!remoteIds.has(id.toLowerCase()))
     return {provider:p,models,source}
   }
   async function run(input,{signal=AbortSignal.timeout(250000),onDelta,onJob,remote}={}){
@@ -118,6 +143,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     if(!providers[p][type]||!validModel(model)||typeof brief!=='string'||!brief.trim()||brief.length>6000||
       (type==='video'&&(!['16:9','9:16','1:1'].includes(ratio)||![5,8,10].includes(seconds)))||
       (type==='speech'&&(typeof voice!=='string'||!/^[\w-]{1,100}$/.test(voice))))fail('input')
+    if(p==='ollama'&&(cloudTag(model)||remoteModels.has(model.toLowerCase())))fail('local')
     checkContent(input);guard(brief);guard(model);if(type==='speech')guard(voice)
     signal.throwIfAborted()
     const req=connection(p,AbortSignal.any([signal,AbortSignal.timeout(250000)]))
@@ -165,7 +191,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
       p==='claude'?await req('/messages',{model,max_tokens:6000,messages,...stream},opts):
       p==='gemini'?await req('/interactions',{model,input:prompt,store:false}):
       await req('/responses',{model,input:prompt,store:false,...stream},opts)
-    if(data.error||['failed','incomplete','cancelled','canceled','expired'].includes(data.status)||data.stop_reason==='max_tokens'||data.choices?.[0]?.finish_reason==='length')fail('failed')
+    checkReply(data)
     const raw=data.output_text||data.choices?.[0]?.message?.content||outputText(data,p)
     const text=Array.isArray(raw)?raw.map(c=>c.text).join(''):raw
     if(typeof text!=='string'||!text.trim())fail('failed')
@@ -200,11 +226,11 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
           await options.approveFallback?.({from:input.provider,to:next.provider,model:next.model,estimateUSD:next.estimateUSD})!==true)throw e
         return attempt({...input,provider:next.provider,model:next.model,estimateUSD:next.estimateUSD},{...options,remote:undefined})
       }
-    })
+    },options?.signal)
   }
   return {connected:Object.keys(keys),generate,setLimit,
     checkContent,
     usage:()=>({...stats,reservedUSD:reserved/1e6,limitUSD:limit===Infinity?null:limit/1e6}),
-    discover:(p,o)=>protect(()=>discover(p,o)),
-    testConnection:(p,o)=>protect(()=>discover(p,o))}
+    discover:(p,o)=>protect(()=>discover(p,o),o?.signal),
+    testConnection:(p,o)=>protect(()=>discover(p,o),o?.signal)}
 }

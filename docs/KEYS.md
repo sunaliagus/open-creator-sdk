@@ -44,7 +44,7 @@ Open the linked dashboard, create a dedicated credential in the correct project,
 | [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) | ELEVENLABS_API_KEY | Allow model reads and text to speech, then select Speech and use an authorized voice ID. |
 | [Stability AI](https://platform.stability.ai/account/keys) | STABILITY_API_KEY | Create a key with account read and image generation access. Use the Core preset. |
 | [Replicate](https://replicate.com/account/api-tokens) | REPLICATE_API_TOKEN | Create a token for account reads and predictions. Use the FLUX Schnell preset. |
-| [Ollama](https://ollama.com/download) | OLLAMA_LOCAL | Install Ollama, download a text model and enable Ollama in Settings or enter 1 at its terminal prompt. No key is sent. Select a local model, since cloud models may forward prompts. |
+| [Ollama](https://ollama.com/download) | OLLAMA_LOCAL | Install Ollama, download a text model and enable Ollama in Settings or enter 1 at its terminal prompt. No key is sent. Select an installed local model. Cloud tags are blocked. For strict isolation, [disable cloud features](https://docs.ollama.com/faq) on the Ollama server itself using OLLAMA_NO_CLOUD=1 and restart that server. |
 
 See [Desktop setup](DESKTOP.md) for the no-terminal option. In Studio, use **Test connection & list models** after choosing a provider. A denied catalog read may indicate insufficient scope even for a key that can generate. Set a spending ceiling in the provider console if supported, enable alerts and monitor usage. Free tiers, subscriptions and limits vary.
 

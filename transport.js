@@ -2,6 +2,8 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {registry,auth} from './registry.js'
 const reasons={
   input:'Invalid tool, model, brief or options.',
+  local:'Local Ollama requires a local model. Select an installed model without a cloud tag.',
+  filtered:'The provider filtered this request. Review your brief before trying again.',
   key:'Provider not configured. Check your local settings.',
   denied:'Access denied. Check the key, role, model and billing.',
   busy:'Rate limit or quota reached. Review usage before retrying.',
@@ -15,8 +17,19 @@ const reasons={
 }
 export class SafeError extends Error {constructor(code){super(reasons[code]);this.code=code}}
 export function fail(code){throw new SafeError(code)}
-export async function protect(fn){
-  try{return await fn()}catch(e){throw new SafeError(e instanceof SafeError?e.code:e?.name==='AbortError'?'cancelled':e?.name==='TimeoutError'?'timeout':'failed')}
+export async function protect(fn,signal){
+  try{return await fn()}catch(e){
+    if(signal?.aborted)fail(signal.reason?.name==='TimeoutError'?'timeout':'cancelled')
+    if(e instanceof SafeError)fail(e.code)
+    fail(e?.name==='AbortError'?'cancelled':e?.name==='TimeoutError'?'timeout':'failed')
+  }
+}
+// Apply the same terminal checks to JSON responses and incremental events.
+export function checkReply(data){
+  const reason=data.choices?.[0]?.finish_reason??data.delta?.stop_reason??data.stop_reason
+  if(['content_filter','safety','refusal'].includes(reason)||data.error?.code==='content_filter')fail('filtered')
+  if(data.error||['error','length','max_tokens'].includes(reason)||
+    ['failed','incomplete','cancelled','canceled','expired'].includes(data.status))fail('failed')
 }
 export function transport(p,key,signal,guard){
   return async function request(path,body,options={}){
@@ -46,7 +59,7 @@ export function transport(p,key,signal,guard){
         }
         fail([401,403].includes(r.status)?'denied':r.status===429?'busy':'failed')
       }
-      if(options.stream&&r.headers.get('content-type')?.includes('text/event-stream'))
+      if(options.stream&&r.headers.get('content-type')?.toLowerCase().includes('text/event-stream'))
         return stream(r.body,options.stream,guard,signal)
       const binary=!!options.accept
       const limit=binary?24000000:32000000
@@ -60,6 +73,7 @@ export function transport(p,key,signal,guard){
       if(binary){guard(bytes);return bytes}
       const data=JSON.parse(bytes.toString())
       guard(JSON.stringify(data))
+      signal.throwIfAborted()
       return data
     }
   }
@@ -86,9 +100,10 @@ async function stream(body,emit,guard,signal){
     if(raw==='[DONE]'){done=true;break}
     if(!raw)continue
     const event=JSON.parse(raw)
-    if(event.error||['response.failed','response.incomplete','error'].includes(event.type))fail('failed')
+    checkReply(event)
+    if(event.response)checkReply(event.response)
+    if(['response.failed','response.incomplete','response.cancelled','error'].includes(event.type))fail('failed')
     if(event.type==='response.completed'||event.type==='message_stop')done=true
-    if(event.choices?.[0]?.finish_reason==='length'||event.delta?.stop_reason==='max_tokens')fail('failed')
     const content=event.choices?.[0]?.delta?.content??(event.type==='response.output_text.delta'?event.delta:event.delta?.text)
     const delta=Array.isArray(content)?content.filter(c=>c?.type==='text').map(c=>c.text).join(''):content
     const sample=event.usage||event.message?.usage||event.response?.usage
