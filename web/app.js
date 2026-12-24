@@ -1,5 +1,16 @@
 const $=id=>document.getElementById(id)
-const {tools,providers,connected,kinds}=await (await fetch('/config')).json()
+// BEGIN LOCAL
+const config=await (await fetch('/config')).json()
+async function api(path,body={}){
+  const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'1'},body:JSON.stringify(body)})
+  const data=await r.json()
+  if(!r.ok)throw Error(data.error)
+  return data
+}
+// END LOCAL
+const {tools,providers,connected,kinds}=config
+const live=connected.length>0
+const names={openai:'OpenAI',claude:'Claude',gemini:'Gemini',grok:'Grok',deepseek:'DeepSeek',mistral:'Mistral',groq:'Groq',openrouter:'OpenRouter',ollama:'Ollama',replicate:'Replicate',stability:'Stability AI',elevenlabs:'ElevenLabs · Speech'}
 const examples={
   rank:'An article about growing basil on a balcony for first-time gardeners. Target keyword: balcony basil care.',
   pixel:'A cobalt blue ceramic mug on sand-colored linen. Soft window light, editorial product photo, square crop.',
@@ -9,7 +20,7 @@ const examples={
   affiliate:'A fictional reusable travel mug, 350 ml, screw lid, $18. Audience: train commuters. Channel: email. Use [LINK] as the affiliate URL.',
   book:'A short field guide to street photography for beginners using a phone. Include practical composition exercises.'
 }
-let id,output,locked=false
+let id,output
 const drafts=new Map()
 const textTools={rank:'SEO article',affiliate:'Affiliate campaign',book:'Ebook',story:'Storyboard',lyric:'Lyrics and production brief'}
 function preview(brief){
@@ -37,89 +48,211 @@ function render(data){
     $('copy').disabled=$('print').disabled=$('save').disabled=false
     return
   }
-  const element=document.createElement(data.type==='image'?'img':'video')
-  if(data.type==='video')element.controls=true
+  const element=document.createElement(data.type==='image'?'img':data.type)
+  if(data.type!=='image')element.controls=true
   else element.alt='Generated image'
   element.src=data.url
   const link=document.createElement('a')
   link.href=data.url
   link.rel='noopener noreferrer'
   if(data.url.startsWith('data:')){
-    link.download='pixel.'+data.url.split('/')[1].split(';')[0]
-    link.textContent='Download image'
+    link.download=data.type+'.'+data.url.split('/')[1].split(';')[0]
+    link.textContent='Download media'
   }else{
     link.target='_blank'
     link.textContent='Open media to save · Temporary link'
   }
   $('result').append(element,link)
 }
-function changeProvider(){
-  const p=$('provider').value
+const feedback=s=>$('feedback').textContent=s
+const active=()=>$('provider').value
+const models=new Map()
+let preferred='',watch='',lastJobs='',lastLimit,revision=0
+function chooseProvider(model){
+  const p=active()
   $('modelBox').hidden=!p
-  $('model').value=providers[p]?.[kinds[id]]||''
-  $('notice').textContent=p?'Your brief goes to '+p+'. Provider usage may cost money.':'Local preview creates an outline or brief. No AI call or charge.'
-  if(id==='lyric')$('notice').textContent+=' Text only. No recording is generated.'
-  $('run').textContent=p?'Generate '+kinds[id]:'Build preview'
+  $('model').disabled=!p
+  $('voiceBox').hidden=p!=='elevenlabs'
+  $('model').value=model||providers[p]?.[kinds[id]]||''
+  $('models').replaceChildren(new Option('Select a discovered model…',''))
+  for(const item of models.get(p)||[])$('models').add(new Option(item,item))
+  $('models').hidden=!models.get(p)?.length
+  $('access').textContent=models.has(p)?'Catalog loaded. Model permissions and output type may vary.':''
+  $('notice').textContent=p?'Only '+names[p]+' receives the brief. Provider charges may apply.':'Preview only. This builds a local template, with no AI request.'
+  if(p==='openrouter')$('notice').textContent+=' OpenRouter forwards prompts to its upstream services.'
+  if(p==='ollama')$('notice').textContent+=' Choose a model installed locally. Cloud models can forward prompts.'
+  if(p==='elevenlabs')$('notice').textContent='Reads the brief aloud using ElevenLabs text to speech. No music synthesis.'
+  $('run').textContent=p?'Queue '+kinds[id]:'Build preview'
+  for(const field of ['cost','inRate','outRate'])$(field).value=''
+}
+function syncOutput(){
+  const d=drafts.get(id)
+  if(d?.output&&d.origin===active())render(d.output)
+  else show(active()?'Ready for a live request.':'Write a brief or use the example. This mode produces a template.')
 }
 function select(tool){
-  if(locked)return
-  if(id)drafts.set(id,{brief:$('brief').value,output})
+  if(id)drafts.set(id,{...drafts.get(id),brief:$('brief').value,model:$('model').value,provider:active()})
   id=tool
+  watch=''
+  revision++
+  feedback('')
   const [title,category,hint]=tools[id]
   $('title').textContent=title
   $('category').textContent=category.toUpperCase()
   $('brief').placeholder=hint
   $('brief').value=drafts.get(id)?.brief||''
   $('calculator').hidden=id!=='affiliate'
+  for(const field of $('calculator').querySelectorAll('input'))field.disabled=id!=='affiliate'
   $('music').hidden=id!=='lyric'
   if(id!=='lyric')$('player').pause()
   $('video').hidden=id!=='reel'
   for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.dataset.id===id))
   $('provider').replaceChildren(new Option('Local preview · Free',''))
-  for(const [key,models] of Object.entries(providers)){
-    if(!models[kinds[id]])continue
-    const active=connected.includes(key)
-    const option=new Option(({openai:'OpenAI',gemini:'Gemini',claude:'Claude',grok:'Grok'})[key]+(active?'':' · Connect first'),key)
-    option.disabled=!active
+  for(const [key,caps] of Object.entries(providers)){
+    if(!caps[kinds[id]])continue
+    const option=new Option(names[key]+(connected.includes(key)?'':' · Connect first'),key)
+    option.disabled=!connected.includes(key)
     $('provider').add(option)
   }
-  changeProvider()
-  if(drafts.get(id)?.output)render(drafts.get(id).output)
-  else show('Your '+category.toLowerCase()+' will appear here.\n\nStart with an example or write your own brief.')
+  const old=drafts.get(id)
+  const pick=old?.provider??preferred
+  if(pick&&providers[pick]?.[kinds[id]]&&connected.includes(pick))$('provider').value=pick
+  chooseProvider(old?.model)
+  syncOutput()
+}
+if(connected.includes('elevenlabs')){
+  tools.speech=['Speech','Text to speech','Enter the words to narrate']
+  kinds.speech='speech'
+  examples.speech='Welcome to Open Creator Studio.'
 }
 for(const [i,[key,info]] of Object.entries(Object.entries(tools))){
-  const b=document.createElement('button')
-  const n=document.createElement('span')
+  const b=document.createElement('button'),n=document.createElement('span')
   n.textContent=String(Number(i)+1).padStart(2,'0')
   b.append(n,info[0])
   b.dataset.id=key
   b.onclick=()=>select(key)
   $('tabs').append(b)
 }
-$('status').textContent=connected.length?connected.length+' provider(s) configured. Live access is verified on use.':'Preview mode. Connect a provider in your terminal to generate.'
+$('status').textContent=live?connected.length+' configured. Test a connection before live use.':'Preview only · No AI requests. Open Settings to connect locally.'
 $('help').onclick=()=>$('guide').showModal()
 $('close').onclick=()=>$('guide').close()
-$('example').onclick=()=>{$('brief').value=examples[id];$('brief').focus()}
-$('provider').onchange=changeProvider
+$('provider').onchange=()=>{
+  preferred=active();revision++;watch='';feedback('');chooseProvider();syncOutput()
+}
+$('example').onclick=()=>{$('brief').value=examples[id];$('brief').focus();saveDraft()}
+$('models').onchange=()=>{if($('models').value)$('model').value=$('models').value}
+$('probe').onclick=async()=>{
+  const p=active()
+  $('access').textContent='Checking…'
+  try{
+    const data=await api('test',{provider:p})
+    models.set(p,data.models)
+    if(active()!==p)return
+    const prior=$('model').value
+    chooseProvider(prior)
+    $('access').textContent='Connected · '+data.models.length+(data.source==='preset'?' supported preset':' catalog entries')+'. Generation access may differ.'
+  }catch(e){if(active()===p)$('access').textContent=e.message}
+}
+$('calc').onclick=()=>{
+  const numbers=['inRate','outRate','tokens'].map(k=>$(k).value.trim()?Number($(k).value):NaN)
+  if(!numbers.every(n=>Number.isFinite(n)&&n>=0))return feedback('Enter both rates and the output token count.')
+  const [a,b,n]=numbers
+  $('cost').value=((Math.ceil(new TextEncoder().encode($('brief').value).length/4)*a+n*b)/1e6).toFixed(6)
+  feedback('Approximation from brief length and your rates. Add a margin for instructions and variable output.')
+}
+const timers=new Map()
+function saveDraft(){
+  if(!live)return
+  const tool=id,brief=$('brief').value
+  clearTimeout(timers.get(tool))
+  timers.set(tool,setTimeout(()=>api('draft',{tool,brief}).catch(()=>feedback('Draft could not be saved.')),250))
+}
+$('brief').oninput=saveDraft
+function remember(data,p){
+  drafts.set(id,{...drafts.get(id),output:data,origin:p})
+  render(data)
+}
 $('composer').onsubmit=async e=>{
   e.preventDefault()
-  if(locked)return
-  const provider=$('provider').value,brief=$('brief').value.trim()
-  if(!brief)return show('Enter a brief first.')
-  if(!provider)return render(preview(brief))
-  if(!confirm('Send this brief to '+provider+' using '+$('model').value+'? This request can incur charges.'))return
-  locked=true
-  const controls=[...document.querySelectorAll('#tabs button,form button,form select,form input,form textarea')]
-  controls.forEach(c=>c.disabled=true)
-  show('Generating… Keep this tab open. Video may take several minutes.')
+  const provider=active(),brief=$('brief').value.trim()
+  if(!brief)return feedback('Enter a brief first.')
+  if(!provider){
+    feedback('Local template · No AI request')
+    return remember(id==='speech'?{type:'text',text:'Local narration draft\n\n'+brief}:preview(brief),'')
+  }
+  const model=$('model').value,amount=$('cost').value.trim()
+  const estimateUSD=amount?Number(amount):undefined
+  if(amount&&(!Number.isFinite(estimateUSD)||estimateUSD<0))return feedback('Check your USD estimate.')
+  if(!confirm('Send this brief to '+names[provider]+' using '+model+'? Estimated USD: '+(amount||'unknown')+'. Charges may apply.'))return
+  const rev=revision
+  $('run').disabled=true
   try{
-    const r=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'1'},
-      body:JSON.stringify({tool:id,provider,brief,model:$('model').value,seconds:Number($('seconds').value),ratio:$('ratio').value})})
-    const data=await r.json()
-    if(!r.ok)return show(data.error)
-    render(data)
-  }catch{show('Connection interrupted. Check provider usage before retrying.')}
-  finally{locked=false;controls.forEach(c=>c.disabled=false)}
+    const job=await api('submit',{tool:id,provider,model,brief,estimateUSD,voice:$('voice').value,ratio:$('ratio').value,seconds:Number($('seconds').value)})
+    if(rev===revision){watch=job.id;feedback('Queued. You can switch tools or view session history.')}
+  }catch(e){feedback(e.message)}
+  finally{$('run').disabled=false}
+}
+function button(label,fn){
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=()=>Promise.resolve().then(fn).catch(e=>feedback(e.message))
+  return b
+}
+async function loadJob(j,fallback){
+  const item=await api('read',{id:j.id})
+  select(item.tool)
+  $('brief').value=item.input.brief
+  $('provider').value=item.provider
+  chooseProvider(item.model)
+  if(fallback){
+    show('Choose another provider and confirm a new request. No data has been sent.')
+    $('provider').focus()
+  }else if(item.result)remember(item.result,item.provider)
+  else{watch=j.id;feedback(item.error||item.state)}
+}
+async function poll(){
+  try{
+    const {jobs,usage}=await api('status')
+    $('meter').textContent=usage.requests+' submissions · '+usage.total+' reported tokens · $'+usage.reservedUSD+' reserved · '+(usage.limitUSD==null?'No cap':'$'+usage.limitUSD+' estimate cap')
+    if(lastLimit!==usage.limitUSD){$('limit').value=usage.limitUSD??'';lastLimit=usage.limitUSD}
+    if(lastJobs!==JSON.stringify(jobs)){
+      lastJobs=JSON.stringify(jobs)
+      $('history').replaceChildren()
+      for(const j of jobs){
+        const row=document.createElement('div'),title=document.createElement('span')
+        row.className='line'
+        title.textContent=tools[j.tool][0]+' · '+names[j.provider]+' · '+j.state
+        row.append(title,button('View',()=>loadJob(j)))
+        if(['running','queued'].includes(j.state))row.append(button('Cancel',()=>api('cancel',{id:j.id})))
+        if(['failed','cancelled'].includes(j.state))row.append(button(j.hasRemote?'Resume':'Retry',async()=>{
+          if(!confirm(j.hasRemote?'Poll the same remote job?':'Submit a new request to '+names[j.provider]+'? This may incur another charge.'))return
+          const next=await api('resume',{id:j.id,confirmed:true})
+          if(j.tool===id&&j.provider===active())watch=next.id
+        }),button('Switch provider',()=>loadJob(j,true)))
+        $('history').append(row)
+      }
+    }
+    if(watch){
+      const key=watch
+      const job=await api('read',{id:key})
+      if(watch!==key)return
+      if(job.state==='done'){remember(job.result,job.provider);feedback('Completed · '+names[job.provider]);watch=''}
+      else if(job.error||job.state==='cancelled'){
+        syncOutput();feedback(job.error||job.state);watch=''
+      }else if(job.partial){show(job.partial);feedback('Streaming…')}
+    }
+  }catch{feedback('Session unavailable. Check the local server and job history.')}
+  finally{setTimeout(poll,watch?400:1800)}
+}
+$('budget').onclick=async()=>{
+  const value=$('limit').value.trim(),amount=value?Number(value):null
+  if(value&&(!Number.isFinite(amount)||amount<0))return feedback('Enter a non-negative USD limit.')
+  try{await api('limit',{amount});feedback('Session limit updated.')}catch(e){feedback(e.message)}
+}
+$('clear').onclick=async()=>{
+  if(!confirm('Clear saved briefs, finished jobs and visible results?'))return
+  for(const t of timers.values())clearTimeout(t)
+  try{await api('clear');drafts.clear();watch='';$('brief').value='';show('Cleared.');feedback('')}catch(e){feedback(e.message)}
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(output.text);$('copy').textContent='Copied'}
@@ -150,5 +283,10 @@ $('audioFile').onchange=()=>{
   const file=$('audioFile').files[0]
   player.hidden=!file
   if(file)player.src=URL.createObjectURL(file)
+}
+if(live){
+  $('jobs').hidden=false
+  try{for(const [k,brief] of Object.entries(await api('drafts')))drafts.set(k,{brief})}catch{feedback('Draft recovery unavailable.')}
+  poll()
 }
 select('rank')

@@ -4,7 +4,7 @@
 <title>Open Creator Studio</title>
 <link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>
 </head><body>
-<header><strong><b>✳</b> Open Creator <span>Studio</span></strong><button id="help">Connect a provider</button></header>
+<header><strong><b>✳</b> Open Creator <span>Studio</span></strong><button id="help">Settings</button></header>
 <main><nav aria-label="Creator tools"><small>WORKSPACE</small><div id="tabs"></div><p id="status"></p></nav>
 <div class="desk"><small id="category"></small><h1 id="title"></h1>
 <div class="pair">
@@ -21,17 +21,32 @@
 <output id="returns"></output><p>Before refunds, fees and taxes.</p></details>
 <aside id="music" hidden><p>For audio, copy your finished lyrics and production brief into ChatGPT with Sound enabled. Ask Sound to create an original track. You can also play your own recording alongside the lyrics here.</p><label>Local audio file<input id="audioFile" type="file" accept="audio/*"></label><audio id="player" hidden controls></audio></aside>
 <label for="provider">Provider</label><select id="provider"></select>
-<div id="modelBox" hidden><label for="model">Model ID</label><input id="model" maxlength="100" spellcheck="false" autocomplete="off"></div>
+<div id="modelBox" hidden>
+<button type="button" id="probe">Test connection &amp; list models</button>
+<p id="access" role="status"></p>
+<select aria-label="Discovered models" id="models" hidden></select>
+<label for="model">Model ID</label><input id="model" maxlength="160" required spellcheck="false" autocomplete="off">
+<label id="voiceBox" hidden>Voice ID<input id="voice" value="21m00Tcm4TlvDq8ikWAM"></label>
+<details><summary>Estimate cost · USD</summary><p>Use current provider rates. Estimates do not cap the provider bill.</p>
+<div class="line"><label>Input / 1M<input id="inRate" inputmode="decimal"></label><label>Output / 1M<input id="outRate" inputmode="decimal"></label></div>
+<label>Expected output tokens<input id="tokens" inputmode="numeric" value="1500"></label>
+<button type="button" id="calc">Estimate from brief</button></details>
+<label>Request estimate · USD<input id="cost" inputmode="decimal" placeholder="Unknown"></label>
+</div>
 <p id="notice"></p>
 <button id="run">Build preview</button></form></section>
 <section class="paper"><div class="line"><strong>Output</strong><button id="save" disabled>Save Markdown</button></div>
-<div id="result" role="status" aria-live="polite"></div>
+<p id="feedback" role="status"></p><div id="result" role="status" aria-live="polite"></div>
 <div class="line"><button id="copy" disabled>Copy</button><button id="print" disabled>Print / PDF</button></div>
 </section></div>
-<footer>Review AI output before publishing. Draft history clears on reload. Never put credentials in a brief. <a href="https://github.com/sunaliagus/open-creator-sdk">GitHub</a></footer></div></main>
+<section id="jobs" hidden><div class="line"><strong>Session history</strong><button id="clear">Clear finished jobs &amp; drafts</button></div>
+<p id="meter"></p><div class="line"><label>Session estimate limit · USD<input id="limit" inputmode="decimal" placeholder="No limit"></label><button id="budget">Set limit</button></div>
+<p>Estimated charges stay reserved after errors or cancellation. This is a local estimate limit, not an invoice cap. Set provider billing limits separately.</p>
+<div id="history"></div></section>
+<footer>Review AI output before publishing. Connected sessions keep up to 12 jobs and autosave briefs in server memory until cleared or stopped. Never put credentials in a brief. <a href="https://github.com/sunaliagus/open-creator-sdk">GitHub</a></footer></div></main>
 <dialog id="guide"><button id="close">Close</button><h2>Connect your own account</h2>
-<p>Create a developer key in one of these official consoles. Check billing and model access before generating.</p>
-<ul><li><a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/api-keys">OpenAI</a> · Text and images</li><li><a target="_blank" rel="noopener noreferrer" href="https://platform.claude.com/settings/keys">Claude</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://aistudio.google.com/apikey">Gemini</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://console.x.ai/">Grok</a> · Text, images and video</li></ul>
+<p>Desktop users: open the native Settings window to manage keys. Restart Studio to apply changes. Create a developer key in one of these official consoles. Check billing and model access before generating.</p>
+<ul><li><a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/api-keys">OpenAI</a> · Text and images</li><li><a target="_blank" rel="noopener noreferrer" href="https://platform.claude.com/settings/keys">Claude</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://aistudio.google.com/apikey">Gemini</a> · Text</li><li><a target="_blank" rel="noopener noreferrer" href="https://console.x.ai/">Grok</a> · Text, images and video</li><li><a href="https://github.com/sunaliagus/open-creator-sdk/blob/main/docs/KEYS.md" target="_blank" rel="noreferrer">DeepSeek, OpenRouter, Mistral, Groq, Ollama, ElevenLabs, Stability AI and Replicate</a></li></ul>
 <p>Download and extract the <a href="https://github.com/sunaliagus/open-creator-sdk/archive/refs/heads/main.zip">source ZIP</a> and install Node.js 22.14+ if needed. Save your drafts. Stop any running studio server with Ctrl+C. Run this in the project folder:</p>
 <pre>node studio.js --connect</pre>
 <p>Paste the key at the matching hidden terminal prompt. Press Enter to skip unused providers. Open the new local address. Choose a provider, confirm its model ID and run a short test. Each live generation can incur charges.</p>

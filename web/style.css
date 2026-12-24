@@ -20,3 +20,9 @@ img,video{display:block;width:100%;border-radius:10px;margin-bottom:12px}dialog{
 @media(max-width:760px){.pair{grid-template-columns:1fr}section{padding:16px}header strong{font-size:18px}main{padding:16px}}
 @media print{header,nav,footer,small,section:first-child,.line,h1{display:none}main,.pair,.paper{display:block;padding:0;border:0}#result{max-height:none;overflow:visible;border:0}body{background:white}}
 details,aside{margin-bottom:16px;padding:14px;background:#f3f2ff;border-radius:12px}summary{cursor:pointer;font-weight:600;font-size:14px}audio{width:100%}#audioFile{font-size:13px;padding:5px}#calculator label{min-width:100px}#returns{font-size:14px}
+[hidden]{display:none!important}
+#jobs{margin-top:20px}#history>div{border-top:1px solid #ddd;padding:12px 0;overflow-wrap:anywhere}#history span{flex:1;min-width:145px}
+#feedback,#access{color:#4636a0;overflow-wrap:anywhere}
+#feedback:empty{display:none}#probe{width:100%;padding:11px}
+#result audio{width:100%}#result{white-space:pre-wrap}#modelBox>details{margin:15px 0}
+@media print{#jobs,#feedback{display:none}}

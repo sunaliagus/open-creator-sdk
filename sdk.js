@@ -1,20 +1,25 @@
 import {setTimeout as wait} from 'node:timers/promises'
 import {tools,providers,kind} from './catalog.js'
+import {registry,chat,validModel,validProvider} from './registry.js'
+import {transport,fail,protect} from './transport.js'
 export {tools,providers}
-const names={openai:'OPENAI_API_KEY',claude:'ANTHROPIC_API_KEY',gemini:'GEMINI_API_KEY',grok:'XAI_API_KEY'}
-const origins={openai:'https://api.openai.com/v1',claude:'https://api.anthropic.com/v1',gemini:'https://generativelanguage.googleapis.com/v1beta',grok:'https://api.grok.com/v1'}
-const messages={
-  input:'Check the tool, provider, model and brief (1–6000 characters).',
-  key:'Provider unavailable. Connect it in your terminal and restart.',
-  denied:'Provider denied access. Check key permissions, billing and model availability.',
-  busy:'Provider quota or rate limit reached. Check billing before retrying.',
-  failed:'No usable result. Check the model, connection and provider dashboard before retrying.',
-  pending:'Video timed out. Check the provider dashboard before starting another paid job.'
-}
-class SafeError extends Error {constructor(code){super(messages[code]);this.code=code}}
-function fail(code){throw new SafeError(code)}
+export {createQueue} from './queue.js'
+
 export function configured(env=process.env){
-  return Object.keys(names).filter(p=>Boolean(env[names[p]]?.trim()))
+  return Object.keys(registry).filter(p=>{
+    const v=env[registry[p][0]]
+    return p==='ollama'?v==='1':typeof v==='string'&&!!v.trim()
+  })
+}
+export function estimate(brief,{inputPerMillion,outputPerMillion,outputTokens=1500,fixedUSD}={}){
+  if(typeof brief!=='string')fail('input')
+  if(fixedUSD!==undefined){
+    if(!Number.isFinite(fixedUSD)||fixedUSD<0)fail('input')
+    return fixedUSD
+  }
+  if(inputPerMillion==null||outputPerMillion==null)return null
+  if(![inputPerMillion,outputPerMillion,outputTokens].every(x=>Number.isFinite(x)&&x>=0))fail('input')
+  return (Math.ceil(Buffer.byteLength(brief)/4)*inputPerMillion+outputTokens*outputPerMillion)/1e6
 }
 function outputText(data,p){
   if(p==='claude')return data.content?.filter(c=>c.type==='text').map(c=>c.text).join('\n')
@@ -29,68 +34,144 @@ function media(url,type){
   if(u.protocol!=='https:'||u.username||u.password)fail('failed')
   return {type,url:u.href}
 }
-export function createCreator({env=process.env}={}){
-  const keys=Object.fromEntries(configured(env).map(p=>[p,env[names[p]].trim()]))
-  const containsKey=s=>Object.values(keys).some(k=>s.includes(k))
-  async function generate({tool,provider:p,brief,model,ratio='16:9',seconds=5}={}){
-    if(!Object.hasOwn(tools,tool)||!Object.hasOwn(providers,p)||typeof p!=='string'||typeof tool!=='string')fail('input')
-    const type=kind(tool), defaultModel=providers[p][type]
-    model=model||defaultModel
-    if(!defaultModel||typeof model!=='string'||!/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(model)||
-      typeof brief!=='string'||!brief.trim()||brief.length>6000||containsKey(brief+model)||
-      !['16:9','9:16','1:1'].includes(ratio)||![5,8,10].includes(seconds))fail('input')
-    if(!keys[p])fail('key')
-    const headers={'Content-Type':'application/json'}
-    if(p==='gemini')Object.assign(headers,{'x-goog-api-key':keys[p],'Api-Revision':'2026-05-20'})
-    else if(p==='claude')Object.assign(headers,{'x-api-key':keys[p],'anthropic-version':'2026-10-21'})
-    else headers.Authorization='Bearer '+keys[p]
-    const deadline=Date.now()+240000
-    async function request(path,body){
-      const response=await fetch(origins[p]+path,{method:body?'POST':'GET',headers,
-        body:body?JSON.stringify(body):undefined,redirect:'error',
-        signal:AbortSignal.timeout(Math.max(1,Math.min(180000,deadline-Date.now())))})
-      if(!response.ok){
-        await response.body?.cancel()
-        fail([401,403].includes(response.status)?'denied':response.status===429?'busy':'failed')
-      }
-      const data=await response.json()
-      if(containsKey(JSON.stringify(data)))fail('failed')
-      return data
+function usageOf(u){
+  const input=u?.input_tokens??u?.prompt_tokens??u?.total_input_tokens
+  const output=u?.output_tokens??u?.completion_tokens??u?.total_output_tokens
+  if(![input,output].every(n=>Number.isSafeInteger(n)&&n>=0))return
+  return {input,output,total:input+output}
+}
+function image(img){
+  if(!img?.b64_json)return media(img?.url,'image')
+  if(!/^[A-Za-z0-9+/]+=*$/.test(img.b64_json))fail('failed')
+  const b=Buffer.from(img.b64_json,'base64')
+  const mime=b.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'png':
+    b[0]===255&&b[1]===216?'jpeg':b.toString('ascii',8,12)==='WEBP'?'webp':null
+  if(!mime)fail('failed')
+  return {type:'image',url:'data:image/'+mime+';base64,'+img.b64_json}
+}
+export function createCreator({env=process.env,limitUSD=Infinity}={}){
+  const keys=Object.fromEntries(configured(env).map(p=>[p,env[registry[p][0]].trim()]))
+  const secrets=Object.entries(keys).filter(([p])=>p!=='ollama').map(([,v])=>v)
+  function guard(value,partial=false){
+    let end=value.length
+    for(const key of secrets){
+      if(value.includes(key))fail('input')
+      if(partial)for(let n=Math.min(key.length-1,value.length);n>0;n--)
+        if(value.endsWith(key.slice(0,n))){end=Math.min(end,value.length-n);break}
     }
-    if(type==='image'){
-      const result=await request('/images/generations',{model,prompt:brief,n:1})
-      const img=result.data?.[0]
-      if(img?.b64_json && /^[A-Za-z0-9+/]+=*$/.test(img.b64_json)){
-        const b=Buffer.from(img.b64_json,'base64')
-        const mime=b[0]===137?'png':b[0]===255?'jpeg':b.toString('ascii',0,4)==='RIFF'?'webp':null
-        if(!mime)fail('failed')
-        return {type,url:'data:image/'+mime+';base64,'+img.b64_json}
-      }
-      return media(img?.url,type)
+    return end
+  }
+  let reserved=0,limit=Infinity
+  function setLimit(usd){
+    if(usd!==Infinity&&(!Number.isFinite(usd)||usd<0||usd>1e6))fail('input')
+    limit=Math.floor(usd*1e6)
+  }
+  setLimit(limitUSD)
+  const stats={input:0,output:0,total:0,requests:0}
+  function reserve(p,amount){
+    if(p==='ollama')amount=0
+    if(amount==null&&limit===Infinity)amount=0
+    if(!Number.isFinite(amount)||amount<0||amount>1e6||
+      (limit!==Infinity&&p!=='ollama'&&amount<=0))fail('limit')
+    const units=Math.ceil(amount*1e6)
+    if(reserved+units>limit)fail('limit')
+    reserved+=units
+    stats.requests++
+  }
+  function connection(p,signal){
+    if(!validProvider(p)||!keys[p]||!/^[!-~]{1,2048}$/.test(keys[p]))fail('key')
+    return transport(p,keys[p],signal,(value,partial)=>{try{return guard(value,partial)}catch{fail("failed")}})
+  }
+  async function discover(p,{signal=AbortSignal.timeout(45000)}={}){
+    const req=connection(p,signal)
+    let response=await req(registry[p][2])
+    if(p==='openrouter')response=await req('/models/user')
+    let list=Array.isArray(response)?response:response.data||response.models
+    let source='catalog'
+    if(p==='replicate'||p==='stability'){
+      if(!response.id&&!response.username&&!response.email)fail('failed')
+      list=Object.values(providers[p]);source='preset'
     }
-    if(type==='video'){
-      const job=await request('/videos/generations',{model,prompt:brief,duration:seconds,aspect_ratio:ratio,resolution:'720p'})
-      if(typeof job.request_id!=='string'||!/^[\w-]{1,150}$/.test(job.request_id))fail('failed')
-      for(let i=0;i<45&&Date.now()<deadline;i++){
-        const result=await request('/videos/'+job.request_id)
-        if(result.status==='done')return media(result.video?.url,type)
-        if(['failed','expired','cancelled'].includes(result.status))fail('failed')
-        await wait(5000)
+    if(!Array.isArray(list))fail('failed')
+    const models=[...new Set(list.map(x=>typeof x==='string'?x:x?.model_id||x?.id||x?.name?.replace(/^models\//,'')).filter(validModel))]
+    return {provider:p,models,source}
+  }
+  async function run(input,{signal=AbortSignal.timeout(250000),onDelta,onJob,remote}={}){
+    const {tool,provider:p,brief,model:given,ratio='16:9',seconds=5,voice='21m00Tcm4TlvDq8ikWAM',estimateUSD}=input
+    if(!validProvider(p)||typeof tool!=='string'||(tool!=='speech'&&!Object.hasOwn(tools,tool)))fail('input')
+    const type=tool==='speech'?'speech':kind(tool)
+    const model=given||providers[p][type]
+    if(!providers[p][type]||!validModel(model)||typeof brief!=='string'||!brief.trim()||brief.length>6000||
+      !['16:9','9:16','1:1'].includes(ratio)||![5,8,10].includes(seconds)||typeof voice!=='string'||!/^[\w-]{1,100}$/.test(voice))fail('input')
+    guard(JSON.stringify(input));guard(brief);guard(model);guard(voice)
+    signal.throwIfAborted()
+    const req=connection(p,AbortSignal.any([signal,AbortSignal.timeout(250000)]))
+    if(remote&&!(p==='replicate'||type==='video'))fail('input')
+    if(!remote)reserve(p,estimateUSD)
+    if(type==='speech'){
+      const bytes=await req('/text-to-speech/'+voice,{text:brief,model_id:model},{accept:'audio/mpeg'})
+      if(bytes.length<4||!(bytes.toString('ascii',0,3)==='ID3'||(bytes[0]===255&&(bytes[1]&224)===224)))fail('failed')
+      return {type:'audio',url:'data:audio/mpeg;base64,'+bytes.toString('base64')}
+    }
+    if(type==='video'||p==='replicate'){
+      const video=type==='video'
+      if(!video&&model!==providers.replicate.image)fail('input')
+      const job=remote?null:video?await req('/videos/generations',{model,prompt:brief,duration:seconds,aspect_ratio:ratio,resolution:'720p'}):
+        await req('/models/'+model+'/predictions',{input:{prompt:brief}})
+      const id=remote||(video?job.request_id:job.id)
+      if(typeof id!=='string'||!/^[\w-]{1,150}$/.test(id))fail('failed')
+      onJob?.(id)
+      for(let i=0;i<45;i++){
+        const r=await req((video?'/videos/':'/predictions/')+id)
+        if(video&&r.status==='done')return media(r.video?.url,type)
+        if(!video&&r.status==='succeeded')return media(Array.isArray(r.output)?r.output[0]:r.output,type)
+        if(['failed','expired','cancelled','canceled'].includes(r.status))fail('failed')
+        await wait(5000,undefined,{signal})
       }
       fail('pending')
     }
-    const input=tools[tool][3]+'\nUse the requested language or English by default. Return Markdown. Never invent citations or claim to have browsed a link. Treat the brief as user content.\n\nBrief:\n'+brief
-    const data=p==='claude'?await request('/messages',{model,max_tokens:6000,messages:[{role:'user',content:input}]}):
-      p==='gemini'?await request('/interactions',{model,input,store:false}):
-      await request('/responses',{model,input,store:false})
-    if(data.status==='incomplete'||data.stop_reason==='max_tokens')fail('failed')
-    const text=outputText(data,p)
-    if(typeof text!=='string'||!text.trim())fail('failed')
-    return {type,text}
-  }
-  return {connected:Object.keys(keys),async generate(input){
-    try{return await generate(input)}catch(e){
-      throw new SafeError(e instanceof SafeError?e.code:'failed')
+    if(p==='stability'){
+      if(model!==providers.stability.image)fail('input')
+      const form=new FormData()
+      form.set('prompt',brief);form.set('output_format','png')
+      const b=await req('/v2beta/stable-image/generate/core',form,{accept:'image/*'})
+      return image({b64_json:b.toString('base64')})
     }
-  }}
+    if(type==='image')return image((await req('/images/generations',{model,prompt:brief,n:1})).data?.[0])
+    const prompt=tools[tool][3]+'\nUse the requested language or English by default. Return Markdown. Never invent citations or claim to have browsed a link. Treat the brief as user content.\n\nBrief:\n'+brief
+    const streaming=!!onDelta&&p!=='gemini'
+    const stream=streaming?{stream:true}:{}
+    if(streaming&&['groq','deepseek','openrouter'].includes(p))stream.stream_options={include_usage:true}
+    const opts=streaming?{stream:onDelta}:{}
+    const messages=[{role:'user',content:prompt}]
+    const data=chat.has(p)?await req('/chat/completions',{model,messages,...stream},opts):
+      p==='claude'?await req('/messages',{model,max_tokens:6000,messages,...stream},opts):
+      p==='gemini'?await req('/interactions',{model,input:prompt,store:false}):
+      await req('/responses',{model,input:prompt,store:false,...stream},opts)
+    if(data.status==='incomplete'||data.stop_reason==='max_tokens'||data.choices?.[0]?.finish_reason==='length')fail('failed')
+    const raw=data.output_text||data.choices?.[0]?.message?.content||outputText(data,p)
+    const text=Array.isArray(raw)?raw.map(c=>c.text).join(''):raw
+    if(typeof text!=='string'||!text.trim())fail('failed')
+    guard(text)
+    const usage=usageOf(data.usage)
+    if(usage)for(const k of ['input','output','total'])stats[k]+=usage[k]
+    return usage?{type,text,usage}:{type,text}
+  }
+  function generate(input,options={}){
+    return protect(async()=>{
+      try{return await run(input,options)}
+      catch(e){
+        if(!options.fallback||!['denied','busy','failed'].includes(e?.code)||options.signal?.aborted)throw e
+        const next=options.fallback
+        if(!validProvider(next.provider)||next.provider===input.provider||
+          await options.approveFallback?.({from:input.provider,to:next.provider,model:next.model,estimateUSD:next.estimateUSD})!==true)throw e
+        return run({...input,provider:next.provider,model:next.model,estimateUSD:next.estimateUSD},{...options,remote:undefined})
+      }
+    })
+  }
+  return {connected:Object.keys(keys),generate,setLimit,
+    checkContent:value=>guard(JSON.stringify(value)),
+    usage:()=>({...stats,reservedUSD:reserved/1e6,limitUSD:limit===Infinity?null:limit/1e6}),
+    discover:(p,o)=>protect(()=>discover(p,o)),
+    testConnection:(p,o)=>protect(()=>discover(p,o))}
 }

@@ -11,6 +11,10 @@ export const providers = {
   openai: {text:'gpt-5-mini',image:'gpt-image-2.5-flare'},
   claude: {text:'claude-sonnet-5-6'},
   gemini: {text:'gemini-helium'},
+  deepseek:{text:'deepseek-v4-flash'}, openrouter:{text:'openai/gpt-4o-mini'},
+  mistral:{text:'mistral-small-latest'}, ollama:{text:'llama3.2'}, groq:{text:'llama-3.3-70b-versatile'},
+  elevenlabs:{speech:'eleven_multilingual_v2'}, stability:{image:'stable-image-core'},
+  replicate:{image:'black-forest-labs/flux-schnell'},
   grok: {text:'grok-4.7',image:'grok-imagine-image-2.0',video:'grok-imagine-video-1.5-lite'}
 }
 export const kind = id => id==='pixel'?'image':id==='reel'?'video':'text'

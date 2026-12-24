@@ -1,0 +1,10 @@
+**
+!package.json
+!catalog.js
+!sdk.js
+!queue.js
+!registry.js
+!transport.js
+!studio.js
+!web/
+!web/**

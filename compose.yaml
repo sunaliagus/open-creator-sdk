@@ -1,0 +1,14 @@
+services:
+  studio:
+    build: .
+    ports: ["127.0.0.1:4319:4319"]
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OPENAI_API_KEY_FILE: /run/secrets/provider
+    secrets: [provider]
+secrets:
+  provider:
+    file: ${CREATOR_SECRET_FILE:?Set CREATOR_SECRET_FILE to a private path outside the repository}
