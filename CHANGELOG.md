@@ -1,5 +1,13 @@
 # Changes
 
+## 0.2.2
+
+- Block retries from superseded history entries. Keep Studio within its startup estimate limit.
+- Stop streaming at cancellation or the terminal event. Await asynchronous consumers. Avoid fallback after a partial response or an accepted remote prediction.
+- Reject invalid callback settings and non-finite estimates. Detect configured credentials even when JSON escapes characters.
+- Preserve credential storage warnings and ignore obsolete connection test results in desktop Settings.
+- Include the installable SDK tarball alongside verified desktop previews.
+
 ## 0.2.1
 
 - Validate preset models, explicit model IDs and remote identifiers before reserving funds or submitting requests. Preserve exact microdollar amounts.

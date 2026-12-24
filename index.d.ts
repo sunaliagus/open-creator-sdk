@@ -49,6 +49,7 @@ export interface Job {
   model?:string
   error?:string
   hasRemote:boolean
+  canResume:boolean
 }
 export interface Queue {
   submit(input:Input):string

@@ -11,6 +11,7 @@ const assets=new Map(['index.html','app.js','style.css'].map(name=>[
 ]))
 export function studio(client=createCreator()){
   const jobs=createQueue(client),drafts=new Map()
+  const ceiling=client.usage().limitUSD
   const server=http.createServer(async(req,res)=>{
     const port=server.address()?.port
     const host='127.0.0.1:'+port
@@ -46,8 +47,13 @@ export function studio(client=createCreator()){
       const {tool,id}=input
       switch(req.url){
         case '/test': return send(200,await client.testConnection(input.provider))
-        case '/limit': client.setLimit(input.amount===null?Infinity:input.amount);return send(200,client.usage())
-        case '/status': return send(200,{jobs:jobs.list(),usage:client.usage()})
+        case '/limit': {
+          const amount=input.amount===null?Infinity:input.amount
+          if(ceiling!==null&&amount>ceiling)fail('ceiling')
+          client.setLimit(amount)
+          return send(200,client.usage())
+        }
+        case '/status': return send(200,{jobs:jobs.list(),usage:client.usage(),ceiling})
         case '/read': return send(200,jobs.read(id))
         case '/cancel': jobs.cancel(id);return send(200,{ok:true})
         case '/resume': return send(200,{id:jobs.resume(id,input.confirmed)})

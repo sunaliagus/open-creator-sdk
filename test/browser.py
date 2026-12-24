@@ -56,6 +56,7 @@ try:
         page.fill('#cost','0.06')
         page.click('#run')
         expect(page.locator('#feedback')).to_contain_text('Budget exceeded')
+        expect(page.locator('#history').get_by_text('Retry')).to_have_count(1)
         page.fill('#cost','0.01')
         page.click('#run')
         expect(page.locator('#result')).to_have_text('Accepted')

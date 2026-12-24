@@ -19,7 +19,9 @@ export function estimate(brief,{inputPerMillion,outputPerMillion,outputTokens=15
   }
   if(inputPerMillion==null||outputPerMillion==null)return null
   if(![inputPerMillion,outputPerMillion,outputTokens].every(x=>Number.isFinite(x)&&x>=0))fail('input')
-  return (Math.ceil(Buffer.byteLength(brief)/4)*inputPerMillion+outputTokens*outputPerMillion)/1e6
+  const cost=(Math.ceil(Buffer.byteLength(brief)/4)*inputPerMillion+outputTokens*outputPerMillion)/1e6
+  if(!Number.isFinite(cost))fail('input')
+  return cost
 }
 function outputText(data,p){
   if(p==='claude')return data.content?.filter(c=>c.type==='text').map(c=>c.text).join('\n')
@@ -58,6 +60,12 @@ function micros(value,round){
 export function createCreator({env=process.env,limitUSD=Infinity}={}){
   const keys=Object.fromEntries(configured(env).map(p=>[p,env[registry[p][0]].trim()]))
   const secrets=Object.entries(keys).filter(([p])=>p!=='ollama').map(([,v])=>v)
+  const encoded=secrets.map(key=>JSON.stringify(key).slice(1,-1))
+  function checkContent(value){
+    const json=JSON.stringify(value)
+    if(typeof json!=='string'||encoded.some(key=>json.includes(key)))fail('input')
+    return guard(json)
+  }
   function guard(value,partial=false){
     let end=value.length
     for(const key of secrets){
@@ -110,7 +118,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     if(!providers[p][type]||!validModel(model)||typeof brief!=='string'||!brief.trim()||brief.length>6000||
       (type==='video'&&(!['16:9','9:16','1:1'].includes(ratio)||![5,8,10].includes(seconds)))||
       (type==='speech'&&(typeof voice!=='string'||!/^[\w-]{1,100}$/.test(voice))))fail('input')
-    guard(JSON.stringify(input));guard(brief);guard(model);if(type==='speech')guard(voice)
+    checkContent(input);guard(brief);guard(model);if(type==='speech')guard(voice)
     signal.throwIfAborted()
     const req=connection(p,AbortSignal.any([signal,AbortSignal.timeout(250000)]))
     if(remote!==undefined){
@@ -130,7 +138,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
         await req('/models/'+model+'/predictions',{input:{prompt:brief}})
       const id=remote||(video?job.request_id:job.id)
       if(typeof id!=='string'||!/^[\w-]{1,150}$/.test(id))fail('failed')
-      onJob?.(id)
+      await onJob?.(id)
       for(let i=0;i<45;i++){
         const r=await req((video?'/videos/':'/predictions/')+id)
         if(video&&r.status==='done')return media(r.video?.url,type)
@@ -170,6 +178,15 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     return protect(async()=>{
       input={...input}
       options={...options,fallback:options.fallback?{...options.fallback}:undefined}
+      for(const name of ['onDelta','onJob','approveFallback']){
+        if(options[name]!==undefined&&typeof options[name]!=='function')fail('input')
+      }
+      let started=false
+      // After a visible delta or remote acceptance, a second attempt could mix
+      // transcripts or duplicate a billable job. Return the error to the caller.
+      const delta=options.onDelta,job=options.onJob
+      if(delta)options.onDelta=chunk=>{started=true;return delta(chunk)}
+      options.onJob=id=>{started=true;return job?.(id)}
       const attempt=async(request,opts)=>{
         const result=await run(request,opts)
         opts.signal?.throwIfAborted()
@@ -177,7 +194,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
       }
       try{return await attempt(input,options)}
       catch(e){
-        if(options.remote!==undefined||!options.fallback||!['denied','busy','failed'].includes(e?.code)||options.signal?.aborted)throw e
+        if(started||options.remote!==undefined||!options.fallback||!['denied','busy','failed'].includes(e?.code)||options.signal?.aborted)throw e
         const next={...options.fallback}
         if(!validProvider(next.provider)||next.provider===input.provider||
           await options.approveFallback?.({from:input.provider,to:next.provider,model:next.model,estimateUSD:next.estimateUSD})!==true)throw e
@@ -186,7 +203,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
     })
   }
   return {connected:Object.keys(keys),generate,setLimit,
-    checkContent:value=>guard(JSON.stringify(value)),
+    checkContent,
     usage:()=>({...stats,reservedUSD:reserved/1e6,limitUSD:limit===Infinity?null:limit/1e6}),
     discover:(p,o)=>protect(()=>discover(p,o)),
     testConnection:(p,o)=>protect(()=>discover(p,o))}

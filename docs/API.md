@@ -1,4 +1,4 @@
-# SDK reference · 0.2.1
+# SDK reference · 0.2.2
 
 Import named exports from `open-creator-sdk` in a trusted Node.js 22.14+ ESM process. See [index.d.ts](../index.d.ts) for the complete type signatures. Give each user a separate process and a separate credential set.
 
@@ -42,14 +42,14 @@ const usage = client.usage()
 - `onDelta(text)` enables incremental text for OpenAI Responses, Claude Messages and compatible chat endpoints supporting SSE. Gemini and non-streaming replies return the final result. The final object includes the full text, so avoid appending it twice.
 - `signal` cancels local processing. Accepted remote work may finish and incur charges. Default discovery deadline is 45 seconds. Generation transport is limited to 250 seconds, with individual write timeouts of 180 seconds and reads of 12 seconds. Network failures on reads and HTTP 502/503/504 allow two extra GET attempts. POST is never automatically replayed.
 - `onJob(id)` exposes the remote ID for Replicate or Grok video. Supply `remote: id` with the original provider and tool to poll again without starting another job.
-- `fallback: {provider, model?, estimateUSD?}` enables a single alternate attempt for denied, busy or failed requests. Supply `approveFallback: async ({from,to,model,estimateUSD}) => boolean`. Only literal true permits sending the same brief. Present the destination, data and possible second charge before asking. Each new submission reserves separately. Studio instead lets the user switch providers manually and confirm.
+- `fallback: {provider, model?, estimateUSD?}` enables a single alternate attempt for denied, busy or failed requests. Supply `approveFallback: async ({from,to,model,estimateUSD}) => boolean`. Only literal true permits sending the same brief. Once streaming output begins or a remote job ID arrives, fallback stops to avoid merging results or duplicating accepted work. The SDK waits for asynchronous onDelta and onJob callbacks and sanitizes callback failures. Present the destination, data and possible second charge before asking. Each new submission reserves separately. Studio instead lets the user switch providers manually and confirm.
 - `client.checkContent(value)` checks JSON-serializable data for literal configured secrets. Returns serialized length or throws. This is a defensive check, not a general secret scanner.
 
 ## Spending and usage
 
 `estimate(brief, {inputPerMillion, outputPerMillion, outputTokens = 1500})` approximates input as UTF-8 bytes divided by four rounded up. Add a margin for template instructions, model reasoning, variable output and other fees. For fixed-price media use `estimate(brief,{fixedUSD})`. Missing rates return null.
 
-`client.setLimit(usd)` sets the session estimate cap from 0 to 1,000,000 dollars or Infinity to disable it. With a finite cap, every cloud submission requires a positive estimate. Each estimate rounds up to microdollars and stays reserved after cancellation or failure. Unknown costs with no cap and Ollama requests count as zero. Set a cap before starting. The estimate cannot constrain actual billing or account activity outside this client.
+`client.setLimit(usd)` sets the session estimate cap from 0 to 1,000,000 dollars or Infinity to disable it. With a finite cap, every cloud submission requires a positive estimate. Each estimate rounds up to microdollars and stays reserved after cancellation or failure. Unknown costs with no cap and Ollama requests count as zero. Set a cap before starting. Studio's initial limit is its maximum. With --env or --container, set CREATOR_LIMIT_USD to establish this maximum. The browser may lower it or restore it up to that amount. The estimate cannot constrain actual billing or account activity outside this client.
 
 `client.usage()` returns input, output, total (reported tokens from successful text results only), requests (reservations), reservedUSD and limitUSD (null when disabled). Missing usage, local cloud forwarding, failed work, media and partial streams can make these totals incomplete.
 
@@ -63,7 +63,7 @@ const usage = client.usage()
 | queue.list() | Newest-first metadata with id, tool, provider, model, state, error and hasRemote. |
 | queue.read(id) | Adds input, partial text and optional result. States are queued, running, done, failed and cancelled. |
 | queue.cancel(id) | Stops waiting or aborts the active local request. |
-| queue.resume(id, true) | Returns a new local ID for failed or cancelled work. Polls a resumable remote ID, otherwise submits again with possible new charges. A provider-reported terminal failure clears the remote ID. Text restarts from the original brief. A second retry is blocked while the first is queued or running. |
+| queue.resume(id, true) | Returns a new local ID for failed or cancelled work. Polls a resumable remote ID, otherwise submits again with possible new charges. A provider-reported terminal failure clears the remote ID. Text restarts from the original brief. Each history entry can start only one retry. Resume the latest attempt if it fails. The canResume flag indicates availability. |
 | queue.clear() | Removes terminal entries. Usage counters remain. |
 
 SDK failures use short sanitized messages and codes input, key, denied, busy, failed, terminal, pending, cancelled, limit or timeout. Inspect access and billing before retrying. Never log raw provider traffic or credentials.

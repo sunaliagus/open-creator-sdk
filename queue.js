@@ -46,7 +46,8 @@ export function createQueue(client){
     return job.id
   }
   function details(job){return {id:job.id,state:job.state,provider:job.input.provider,tool:job.input.tool,
-    model:job.input.model,error:job.error,hasRemote:!!job.remote}}
+    model:job.input.model,error:job.error,hasRemote:!!job.remote,
+    canResume:!job.retryId&&['failed','cancelled'].includes(job.state)}}
   return {submit:input=>enqueue(input),list:()=>[...jobs.values()].map(details).reverse(),
     read(id){const j=get(id);return structuredClone({...details(j),input:j.input,result:j.result,partial:j.partial})},
     cancel(id){const j=get(id);if(['queued','running'].includes(j.state)){const pos=waiting.indexOf(j)
@@ -54,6 +55,8 @@ export function createQueue(client){
       j.controller.abort();j.state='cancelled'}},
     resume(id,approved){const j=get(id);if(approved!==true||!['failed','cancelled'].includes(j.state))fail('input')
       if(j.retryId&&['queued','running'].includes(jobs.get(j.retryId)?.state))fail('busy')
+      // Only the newest attempt can be resumed, even after earlier results are evicted.
+      if(j.retryId)fail('input')
       j.retryId=enqueue(j.input,j.remote)
       return j.retryId},
     clear(){for(const [id,j] of jobs)if(!['running','queued'].includes(j.state))jobs.delete(id)}

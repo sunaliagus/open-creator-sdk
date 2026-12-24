@@ -254,8 +254,9 @@ async function loadJob(j,fallback){
 async function poll(){
   try{
     const watchedAtStart=watch
-    const {jobs,usage}=await api('status')
+    const {jobs,usage,ceiling}=await api('status')
     $('meter').textContent=usage.requests+' submissions · '+usage.total+' reported tokens · $'+usage.reservedUSD+' reserved · '+(usage.limitUSD==null?'No cap':'$'+usage.limitUSD+' estimate cap')
+    if(ceiling!=null)$('meter').textContent+=' · Server maximum $'+ceiling
     if(lastLimit!==usage.limitUSD){$('limit').value=usage.limitUSD??'';lastLimit=usage.limitUSD}
     if(lastJobs!==JSON.stringify(jobs)){
       lastJobs=JSON.stringify(jobs)
@@ -266,7 +267,7 @@ async function poll(){
         title.textContent=tools[j.tool][0]+' · '+names[j.provider]+' · '+j.state
         row.append(title,button('View',()=>loadJob(j)))
         if(['running','queued'].includes(j.state))row.append(button('Cancel',()=>api('cancel',{id:j.id})))
-        if(['failed','cancelled'].includes(j.state))row.append(button(j.hasRemote?'Resume':'Retry',async()=>{
+        if(j.canResume)row.append(button(j.hasRemote?'Resume':'Retry',async()=>{
           if(!confirm(j.hasRemote?'Poll the same remote job?':'Submit a new request to '+names[j.provider]+'? This may incur another charge.'))return
           const next=await api('resume',{id:j.id,confirmed:true})
           if(j.tool===id&&j.provider===active())watch=next.id

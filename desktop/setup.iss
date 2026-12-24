@@ -1,6 +1,6 @@
 [Setup]
 AppName=Open Creator Desktop
-AppVersion=0.2.1
+AppVersion=0.2.2
 DefaultDirName={localappdata}\Programs\Open Creator
 PrivilegesRequired=lowest
 OutputDir=..\installers

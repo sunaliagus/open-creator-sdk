@@ -41,7 +41,7 @@ elif mac:
 else:
     pack=Path('build/pkg')
     (pack/'DEBIAN').mkdir(parents=True,exist_ok=True)
-    (pack/'DEBIAN/control').write_text('Package: open-creator-desktop\nVersion: 0.2.1\nArchitecture: amd64\nMaintainer: Open Creator contributors <contributors@example.invalid>\nDepends: libc6 (>= 2.35), libx11-6, libxext6, libxrender1, libxft2, xdg-utils\nDescription: Open Creator local desktop studio\n')
+    (pack/'DEBIAN/control').write_text('Package: open-creator-desktop\nVersion: 0.2.2\nArchitecture: amd64\nMaintainer: Open Creator contributors <contributors@example.invalid>\nDepends: libc6 (>= 2.35), libx11-6, libxext6, libxrender1, libxft2, xdg-utils\nDescription: Open Creator local desktop studio\n')
     shutil.copytree(root,pack/'opt/open-creator',symlinks=True)
     apps=pack/'usr/share/applications'
     apps.mkdir(parents=True)

@@ -104,7 +104,11 @@ def window():
     row(ttk.Label(panel,text='API key · Hidden input. Ollama runs locally without a key.'),3)
     field=row(ttk.Entry(panel,show='*',exportselection=False),4)
     row(ttk.Checkbutton(panel,text='Save in the operating system credential store',variable=remember),5)
+    generation=0
+    storage_notice=''
     def changed(*args):
+        nonlocal generation
+        generation+=1
         field.configure(state='normal')
         field.delete(0,'end')
         remember.set(False)
@@ -112,6 +116,9 @@ def window():
         status.set('Use saved key to load a credential, or enter a new one.')
     chooser.bind('<<ComboboxSelected>>',changed)
     def use():
+        nonlocal generation,storage_notice
+        generation+=1
+        storage_notice=''
         p=provider.get()
         k='1' if p=='ollama' else field.get().strip() or keys.get(names[p],'')
         if not k or len(k)>2048 or not k.isascii() or not all(32<ord(c)<127 for c in k):
@@ -125,10 +132,17 @@ def window():
                 vault().set_password(service,p,k)
                 status.set('Saved in the OS credential store. Restart Studio to apply.')
             except Exception:
-                status.set('Secure storage unavailable. Session only. No file was written.')
+                storage_notice='Secure storage unavailable. Session only. '
+                status.set(storage_notice)
         return True
     def load():
+        nonlocal generation,storage_notice
+        generation+=1
+        storage_notice=''
         p=provider.get()
+        if p=='ollama':
+            status.set('Local Ollama needs no saved credential.')
+            return
         try:
             k=vault().get_password(service,p)
             if not k: raise RuntimeError()
@@ -148,6 +162,7 @@ def window():
     def check():
         p=provider.get()
         if not use():return
+        current=generation
         values={names[p]:keys[names[p]]}
         probe.configure(state='disabled')
         status.set('Checking '+p+' without generating content…')
@@ -157,19 +172,22 @@ def window():
                 msg=r.get('error') or 'Connected. Catalog entries or presets: '+str(r['count'])+'. Model access may vary.'
             except Exception:msg='Connection test failed. Check the network and provider account.'
             def done():
-                status.set(p+': '+msg)
+                if current==generation:status.set(storage_notice+p+' · '+msg)
                 probe.configure(state='normal')
             root.after(0,done)
         threading.Thread(target=work,daemon=True).start()
     def start():
         global child
+        nonlocal generation
+        generation+=1
         if (field.get() or provider.get()=='ollama') and not use():return
         if child and not messagebox.askyesno('Restart Studio?','Restarting clears session drafts and jobs. Save your output first.'):return
         stop()
         try:
             child,url=launch(dict(keys))
-            webbrowser.open(url)
-            status.set('Studio is running at '+url+' Keep this window open.')
+            try:webbrowser.open(url)
+            except Exception:pass
+            status.set(storage_notice+'Studio is running at '+url+' Keep this window open.')
         except Exception: status.set('Startup failed. Check the installation and local browser.')
     actions=row(ttk.Frame(panel),6)
     for title,command in [('Enable',use),('Use saved key',load),('Remove & stop',remove)]:
