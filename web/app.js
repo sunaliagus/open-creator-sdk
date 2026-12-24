@@ -51,7 +51,14 @@ function render(data){
   const element=document.createElement(data.type==='image'?'img':data.type)
   if(data.type!=='image')element.controls=true
   else element.alt='Generated image'
-  element.src=data.url
+  if(data.url.startsWith('data:'))element.src=data.url
+  else {
+    const load=document.createElement('button')
+    load.textContent='Load from '+new URL(data.url).hostname
+    element.hidden=true
+    load.onclick=()=>{element.src=data.url;element.hidden=false;load.remove()}
+    $('result').append(load)
+  }
   const link=document.createElement('a')
   link.href=data.url
   link.rel='noopener noreferrer'
@@ -149,7 +156,9 @@ $('probe').onclick=async()=>{
     models.set(p,data.models)
     if(active()!==p)return
     const prior=$('model').value
+    const costs=['cost','inRate','outRate'].map(id=>$(id).value)
     chooseProvider(prior)
+    ;['cost','inRate','outRate'].forEach((id,i)=>$(id).value=costs[i])
     $('access').textContent='Connected · '+data.models.length+(data.source==='preset'?' supported preset':' catalog entries')+'. Generation access may differ.'
   }catch(e){if(active()===p)$('access').textContent=e.message}
 }
@@ -204,6 +213,9 @@ async function loadJob(j,fallback){
   $('brief').value=item.input.brief
   $('provider').value=item.provider
   chooseProvider(item.model)
+  for(const name of ['ratio','seconds','voice'])if(item.input[name])$(name).value=item.input[name]
+  if(item.input.estimateUSD!=null)$('cost').value=item.input.estimateUSD
+  syncOutput()
   if(fallback){
     show('Choose another provider and confirm a new request. No data has been sent.')
     $('provider').focus()

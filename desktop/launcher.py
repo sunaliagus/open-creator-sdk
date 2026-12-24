@@ -163,7 +163,7 @@ def window():
         threading.Thread(target=work,daemon=True).start()
     def start():
         global child
-        if field.get() and not use():return
+        if (field.get() or provider.get()=='ollama') and not use():return
         if child and not messagebox.askyesno('Restart Studio?','Restarting clears session drafts and jobs. Save your output first.'):return
         stop()
         try:

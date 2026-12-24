@@ -59,6 +59,7 @@ export function studio(client=createCreator()){
           return send(200,{ok:true})
         case '/generate':
         case '/submit':
+          if(typeof tool!=='string'||(!Object.hasOwn(tools,tool)&&tool!=='speech')||!client.connected.includes(input.provider))fail('input')
           if(Object.keys(input).some(k=>!['tool','provider','brief','model','ratio','seconds','estimateUSD','voice'].includes(k)))fail('input')
           if(req.url==='/generate')return send(200,await client.generate(input))
           return send(202,{id:jobs.submit(input)})

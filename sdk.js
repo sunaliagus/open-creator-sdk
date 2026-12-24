@@ -162,7 +162,7 @@ export function createCreator({env=process.env,limitUSD=Infinity}={}){
       try{return await run(input,options)}
       catch(e){
         if(!options.fallback||!['denied','busy','failed'].includes(e?.code)||options.signal?.aborted)throw e
-        const next=options.fallback
+        const next={...options.fallback}
         if(!validProvider(next.provider)||next.provider===input.provider||
           await options.approveFallback?.({from:input.provider,to:next.provider,model:next.model,estimateUSD:next.estimateUSD})!==true)throw e
         return run({...input,provider:next.provider,model:next.model,estimateUSD:next.estimateUSD},{...options,remote:undefined})
