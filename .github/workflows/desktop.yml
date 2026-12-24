@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -18,18 +19,19 @@ jobs:
       - run: |
           docker build -t creator .
           docker run -d --read-only -p 127.0.0.1:4319:4319 creator
-          curl --retry 6 --retry-all-errors -fsS http://127.0.0.1:4319/config | jq -e '.connected == []'
+          curl --retry 6 --retry-all-errors -fsS http://127.0.0.1:4319/config | jq -e '.connected == ["pollinations"]'
       - run: npm pack --ignore-scripts
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-sdk
-          path: open-creator-sdk-0.2.3.tgz
+          path: open-creator-sdk-*.tgz
           if-no-files-found: error
   build:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-2022, macos-15]
+    timeout-minutes: 45
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -62,17 +64,18 @@ jobs:
           pattern: desktop-*
           merge-multiple: true
           path: installers
-      - name: Publish the first verified 0.2.3 preview
+      - name: Publish the verified desktop preview
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          VERSION=$(node -p "require('./package.json').version")
           cd installers
-          if gh release view v0.2.3 >/dev/null 2>&1; then exit 0; fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
           test -s OpenCreator-Windows-x64.exe
           test -s OpenCreator-macOS-arm64.dmg
           test -s OpenCreator-linux-amd64.deb
-          test -s open-creator-sdk-0.2.3.tgz
-          sha256sum OpenCreator-* open-creator-sdk-0.2.3.tgz > SHA256SUMS.txt
+          test -s "open-creator-sdk-$VERSION.tgz"
+          sha256sum OpenCreator-* "open-creator-sdk-$VERSION.tgz" > SHA256SUMS.txt
           test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$GITHUB_SHA"
-          gh release create v0.2.3 --prerelease --title 'Open Creator Desktop 0.2.3 preview' --notes 'Single-user desktop preview with native Settings and a local browser workspace. Windows x64, macOS Apple silicon and Ubuntu 22.04+ amd64. No publisher signature or notarization. Check SHA256SUMS.txt before installing. Startup smoke tests do not verify live billing or every system keyring.' OpenCreator-* open-creator-sdk-0.2.3.tgz SHA256SUMS.txt
+          gh release create "v$VERSION" --prerelease --title "Open Creator Desktop $VERSION preview" --notes 'Single-user desktop preview with native Settings and a local browser workspace. Windows x64, macOS Apple silicon and Ubuntu 22.04+ amd64. No publisher signature or notarization. Check SHA256SUMS.txt before installing. Startup smoke tests do not verify live billing or every system keyring.' OpenCreator-* "open-creator-sdk-$VERSION.tgz" SHA256SUMS.txt
