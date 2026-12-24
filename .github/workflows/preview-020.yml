@@ -1,0 +1,48 @@
+name: Publish verified Desktop 0.2.0 installers
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-020.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'sunaliagus/open-creator-sdk'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51525459905
+          name: desktop-windows-2022
+          path: installers
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51525459905
+          name: desktop-ubuntu-22.04
+          path: installers
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51524657737
+          name: desktop-macos-15
+          path: installers
+      - name: Release the tested artifacts without rebuilding or replacing an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          cd installers
+          if gh release view v0.2.0 >/dev/null 2>&1; then exit 0; fi
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$GITHUB_SHA"
+          test -s OpenCreator-Windows-x64.exe
+          test -s OpenCreator-macOS-arm64.dmg
+          test -s OpenCreator-linux-amd64.deb
+          sha256sum OpenCreator-Windows-x64.exe OpenCreator-macOS-arm64.dmg OpenCreator-linux-amd64.deb > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh release create v0.2.0 --prerelease --title 'Open Creator Desktop 0.2.0 preview' --notes 'Native Settings with a private local browser workspace. No publisher signature or Apple notarization. Verify SHA256SUMS.txt before installing. Windows x64 and Ubuntu 22.04+ amd64 built from 584378762a4305b411b050375445ea8119228fdd with launcher and window startup tests. Apple silicon DMG built from 230f9b1884ab9f84f31df1c3040c4109a8251dbb with the launcher startup test. All contain the same SDK and Studio. System credential stores and paid APIs need separate account verification.' OpenCreator-Windows-x64.exe OpenCreator-macOS-arm64.dmg OpenCreator-linux-amd64.deb SHA256SUMS.txt
