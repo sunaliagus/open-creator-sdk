@@ -65,3 +65,12 @@ Use a trusted personal computer. Never paste credentials into a browser brief, a
 Run `node --test` for offline tests, `node preview.js` for the static demo and `npm pack --dry-run` to inspect the package. The CI suite uses simulated provider responses and real local HTTP requests. Desktop CI launches bundled runtimes and checks Docker startup. No paid API account is required for CI. See [security](https://github.com/sunaliagus/open-creator-sdk/blob/main/SECURITY.md) and [contributing](https://github.com/sunaliagus/open-creator-sdk/blob/main/CONTRIBUTING.md).
 
 MIT licensed.
+
+## Open to Remote Work
+
+I'm Sunali Agus Eko Purnomo — 10+ years in digital marketing, AI training, AI evaluation, and AI automation. Open to remote roles and freelance projects worldwide, ready to start immediately, 40+ hours/week.
+
+- Email: sunali.agus313@gmail.com
+- LinkedIn: https://www.linkedin.com/in/sunaliagus/
+- Portfolio: https://sunaliagus.github.io/
+- GitHub: https://github.com/sunaliagus
